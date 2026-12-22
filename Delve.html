@@ -1152,13 +1152,15 @@ const classes=[
     turnsUndead:true,skills:['holyBolt','fireSentinel','heal'],costs:{heal:75},healPower:6}
 ];
 const potionChance={monster:.025,chest:.65,barrel:.025,crate:.025};
+let castPortraits;
 const barrelRadius=2.45,potionTime=1.55;
 function restart(){
   depth=1;slain=gold=runTime=noticeTime=pause=shake=0;phase='play';mode='attract';rand=rng(runSeed);
   events.length=0;
-  let job=classes[Math.floor((Math.imul(runSeed,0x9e3779b1)>>>0)*classes.length/4294967296)];
+  let roll=Math.imul(runSeed,0x9e3779b1)>>>0,index=Math.floor(roll*classes.length/4294967296),job=classes[index];
+  castPortraits=preparePortraits(roll);
   u.lightColor.value.set(1,job.turnsUndead?.68:.53,job.turnsUndead?.22:.194);
-  hero=Object.assign(unit('hero',0,0,.38,job.hp),{job,pots:1,sword:0,torch:0,combo:0,chain:0,rollCd:0,drink:0,step:0,
+  hero=Object.assign(unit('hero',0,0,.38,job.hp),{job,skin:castPortraits[index].skin,pots:1,sword:0,torch:0,combo:0,chain:0,rollCd:0,drink:0,step:0,
     mana:job.mana,maxMana:job.mana,manaRegen:job.regen,shieldUntil:0,mods:{},weaponDamage:0,weaponCrit:0,
     spellCost:{...Object.fromEntries(job.skills.map(k=>[k,spellBook[k].cost])),...job.costs},
     casts:Object.fromEntries(job.skills.map(k=>[k,0])),lastSpell:null,dexterity:job.dex,crits:0,critChance:.16,ferry:'none'});
@@ -1218,6 +1220,9 @@ function afflict(o,kind,duration){
   }
   if(kind==='chill')o.chill=Math.max(o.chill,duration);
   else o[kind]={ticks:duration,next:o[kind]?.next??runTime+interval}
+}
+function applyPoison(o){
+  afflict(o,'poison',rand()<.5?3:4)
 }
 function spill(o,n,item=null){
   for(let i=0;i<n+Number(!!item);i++){
@@ -1312,7 +1317,7 @@ function hurt(o,dmg,a,force=3,source=''){
     }
   }
   dmg=Math.max(1,Math.round(dmg));
-  if(player&&o.job.armor){
+  if(player&&o.job.armor&&source!=='poison'){
     dmg-=o.job.armor;
     if(!dmg){burst(o.x,1,o.z,5,steel,.46);fx('clang');return false}
   }
@@ -1512,7 +1517,7 @@ function weaponHit(o,damage,a,force,source){
   if(crit)h.crits++;
   damage+=h.weaponDamage+(mods.undead&&isUndead(o)?1:0);
   if(!hurt(o,damage*(crit?2:1),a,force,crit?'crit':source)||!o.hp)return;
-  if(mods.venom&&source==='arrow')afflict(o,'poison',3);
+  if(mods.venom&&source==='arrow')applyPoison(o);
   if(mods.frost&&o.kind!=='ghost'&&rand()<.25)afflict(o,'chill',2);
   if(mods.ember&&o.kind!=='hound'&&rand()<.25)afflict(o,'burn',2)
 }
@@ -1803,7 +1808,9 @@ function tickDamage(o,kind){
   let effect=o[kind];
   if(!effect||runTime+1e-6<effect.next)return;
   if(--effect.ticks)effect.next+=ailments[kind].interval;else o[kind]=null;
-  hurt(o,1,0,0,kind)
+  let before=o.hp;
+  hurt(o,kind==='poison'&&rand()>=.5?2:1,0,0,kind);
+  if(o===hero&&kind==='poison'&&well.result==='poison')well.change+=o.hp-before
 }
 function hazards(dt){
   for(let t of traps){
@@ -1856,11 +1863,12 @@ const offers=[
   {name:'KEEN',icon:'sword',mod:'keen',price:110,bonus:1,crit:8},
   {name:'MASTERWORK',icon:'sword',mod:'masterwork',price:165,bonus:2,crit:10},
   {name:'GRAVEBANE',icon:'skull',mod:'undead',price:65,detail:['+1 DAMAGE','VS UNDEAD']},
-  {name:'POISON ARROWS',icon:'venom',mod:'venom',price:115,detail:['3 POISON DMG','OVER 3 SEC']},
+  {name:'POISON ARROWS',icon:'venom',mod:'venom',price:115,detail:['1-2 DMG/SEC','FOR 3-4 SEC']},
   {name:'FROST RUNE',icon:'iceStorm',mod:'frost',price:80,detail:['25% CHILL','FOR 2 SEC']},
   {name:'EMBER RUNE',icon:'fireball',mod:'ember',price:90,detail:['25% BURN','2 FIRE DMG']},
   {name:'SOUL SIPHON',icon:'lifeDrain',mod:'siphon',price:130,detail:['20% ON KILL','HEAL 1 HP']},
-  {name:'RING OF VIGOR',icon:'ring',mod:'vigor',price:105,detail:['+3 MAX HP','HEAL 3 HP']},
+  {name:'RING OF VIGOR',icon:'ring',mod:'vigor',price:105,detail:['+3 MAX HP','HEAL 3 HP NOW'],
+    note:'HEALS 3 HP NOW. +3 MAX HP THIS RUN'},
   {name:'RING OF WIND',icon:'ring',mod:'wind',price:85,detail:['-25% DODGE','COOLDOWN']},
   {name:'FORTUNE RING',icon:'ring',mod:'fortune',price:75,detail:['+1 GOLD','PER KILL']},
   {name:'ARCANE RING',icon:'ring',mod:'arcane',price:100,detail:['+3 MANA','PER SECOND']}
@@ -1916,7 +1924,7 @@ function buyOffer(){
   }
   gold-=o.price;shrine.choice=o;h.savingFor=null;
   if(o.mod){
-    reward=offerDetail(o).join(' ');h.mods[o.mod]=true;
+    reward=o.note??offerDetail(o).join(' ');h.mods[o.mod]=true;
     if(o.bonus){h.weaponDamage+=o.bonus;h.weaponColor=o.crit?0xffcf63:0x88daff}
     if(o.crit){
       h.weaponCrit=(Math.round(h.weaponCrit*100)+o.crit)/100;
@@ -1949,6 +1957,7 @@ function buyOffer(){
   }
   h.purchase={name:o.name,price:o.price,reward,depth};goal='Bought '+o.name;
   logEvent(o.name+'  -'+o.price+' GOLD',ochre);
+  if(o.note)logEvent(o.note,inks.g);
   shrineUpgrade();
   burst(h.x,1.94,h.z,19,0xffd35c,.56);ring(h,1.86,0xffcd65,.61);fx('chest');fx('key')
 }
@@ -1979,22 +1988,23 @@ function revive(){
   goal=mode==='player'?'Player':'Hunt';
   ring(h,2.33,0x8fe8ff,1);burst(h.x,1.14,h.z,22,0xabedff);note('SECOND CHANCE');fx('detectTraps')
 }
-const sipAt=1.95,poisonTime=2;
+const sipAt=1.95,retchTime=2;
 function needsWell(){
   return !well.choice&&hero.hp<hero.max
 }
 function approachWell(){
   let h=hero;
   if(!needsWell()||!revealed(well)||dist(h,well.approach)>(mode==='player'?.68:.24)||
-    h.burn||h.rot||h.bleed||h.stun||h.evade||h.roll||h.sidestep||h.swing||h.draw||h.cast||bolts.length||
+    h.burn||h.rot||h.bleed||h.poison||h.stun||h.evade||h.roll||h.sidestep||h.swing||h.draw||h.cast||bolts.length||
     actors.some(o=>o.area===well.area||o.alert&&dist(o,h)<12))return false;
   well.choice=rand()<.8?'drink':'decline';
-  well.end=well.choice==='drink'?sipAt+poisonTime+.62:2.68;
+  well.end=well.choice==='drink'?sipAt+retchTime+.62:2.68;
   phase='well';phaseTime=noticeTime=h.gait=h.kx=h.kz=0;goal='Inspect well';
   return true
 }
 function visitWell(dt){
   let h=hero,decline=well.choice==='decline',t=phaseTime;
+  h.flash=Math.max(0,h.flash-dt);
   h.x=mix(h.x,well.approach.x,dt*11);h.z=mix(h.z,well.approach.z,dt*11);
   let turn=decline?t>.71:well.result==='poison';
   h.a+=delta(turn?yaw+.22:PI/2,h.a)*dt*9;
@@ -2003,20 +2013,17 @@ function visitWell(dt){
   if(!decline){
     if(t>=1.35&&t-dt<1.35)fx('sip');
     if(!well.result&&t+1e-6>=sipAt){
-      let before=h.hp;
       if(rand()<.75){
+        let before=h.hp;
         well.result='heal';goal='Refreshed';
-        restoreHealth(Math.round(h.max*.25));fx('heal');well.end=sipAt+1.82
+        restoreHealth(Math.round(h.max*.25));fx('heal');well.end=sipAt+1.82;
+        well.change=h.hp-before;
+        logEvent('DRANK FROM WELL  +'+well.change+' HP','#97ffb3')
       }else{
         well.result='poison';goal='Poisoned';
-        // Drain current health directly, rounding the remaining half up.
-        h.hp=Math.ceil(before/2);
-        if(h.hp<before)hitLabels.push({x:h.x-.78*sz,z:h.z+.78*sx,y:.98,at:age,damage:before-h.hp,player:true,side:-1});
+        applyPoison(h);
         burst(well.x,.84,well.z,22,0x9eea40,.65);fx('retch')
       }
-      well.change=h.hp-before;
-      if(well.result==='poison')logEvent('POISONED  '+well.change+' HP',ailments.poison.color);
-      else logEvent('DRANK FROM WELL  +'+well.change+' HP','#97ffb3')
     }
   }
   if(t>=well.end){
@@ -2084,7 +2091,7 @@ function loot(dt){
   if(phase!=='play'||statueAmbush()||approachWell())return;
   let nearby=dist(shrine,hero)<2.9||dist(stairs,hero)<2.35;
   let ready=nearby&&areaAt(hero.x,hero.z)?.id===shrine.area&&(!boss||!boss.hp)&&
-    !hero.burn&&!hero.rot&&!hero.bleed&&!hero.stun&&!bolts.length&&
+    !hero.burn&&!hero.rot&&!hero.bleed&&!hero.poison&&!hero.stun&&!bolts.length&&
     !actors.some(o=>o.area===shrine.area||o.alert&&dist(o,hero)<12);
   if(ready&&shrine.arrival===null){
     shrine.arrival=clock;fx('summon')
@@ -2324,12 +2331,12 @@ function state(){
   let h=hero;
   let props=kind=>breakables.filter(b=>b.kind===kind).map(({x,z,broken,result})=>({x,z,broken,result}));
   return {hero:{x:h.x,y:heroHeight(),z:h.z,running:phase==='play'&&!!h.running,health:h.hp,hp:h.hp,maxHealth:h.max,potions:h.pots,sword:h.sword,torch:h.torch,
-    class:h.job.name,gender:h.job.female?'female':'male',weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
+    class:h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
     meleeDamage:h.job.damage+h.weaponDamage+Math.floor(h.sword/2),upgrades:Object.keys(h.mods),
     light:h.job.turnsUndead?'Orb':'Torch',skills:[...h.job.skills],mana:h.mana,maxMana:h.maxMana,casts:{...h.casts},casting:h.cast?h.lastSpell:null,shield:spellTime('shield'),
     dexterity:h.dexterity,evading:h.evade>0||h.sidestep>0,slowed:h.slow>0||h.chill>0,chilled:h.chill>0,detectTraps:spellTime('detectTraps')>0,
     detectTrapsTime:spellTime('detectTraps'),lastTrap:h.lastTrap&&{...h.lastTrap},
-    lastArrow:h.lastArrow&&{...h.lastArrow},sidestepping:h.sidestep>0,rotTicks:h.rot?.ticks??0,
+    lastArrow:h.lastArrow&&{...h.lastArrow},sidestepping:h.sidestep>0,rotTicks:h.rot?.ticks??0,poisonTicks:h.poison?.ticks??0,
     critChance:h.critChance,crits:h.crits,burnTicks:h.burn?.ticks??0,bleedTicks:h.bleed?.ticks??0,ferry:h.ferry,
     potionHeal:age-h.potionAt<potionTime?h.potionHeal:0,
     angle:h.a,rolling:h.roll>0,attacking:h.swing>0||h.draw>0||h.cast>0&&h.lastSpell==='magicMissile',combo:h.combo},depth,gold,slain,goal,aiGoal:goal,mode,phase,key,
@@ -2386,7 +2393,7 @@ function update(dt){
   // Damage over time runs independently of hit pauses.
   if(phase!=='dead'){
     runTime+=dt;
-    tickDamage(hero,'burn');tickDamage(hero,'rot');tickDamage(hero,'bleed');
+    tickDamage(hero,'burn');tickDamage(hero,'rot');tickDamage(hero,'bleed');tickDamage(hero,'poison');
     if(phase==='play')for(let i=actors.length-1;i>=0;i--){
       let o=actors[i];
       tickDamage(o,'burn');tickDamage(o,'poison');
@@ -2683,7 +2690,7 @@ function drawHero(returnY=null){
     nod=shopping&&shrine.choice?sin(PI*clamp((phaseTime-shrine.ponderTime)*2)):0;
   let atWell=phase==='well',sick=atWell&&well.result==='poison',elapsed=phaseTime-sipAt;
   let lean=atWell&&well.choice==='drink'?ease((phaseTime-.71)/.65)*ease((2.08-phaseTime)/.44):0;
-  let heave=sick?Math.max(0,sin((elapsed-.155)*TAU/.57))**2*ease((poisonTime-elapsed)/.38):0;
+  let heave=sick?Math.max(0,sin((elapsed-.155)*TAU/.57))**2*ease((retchTime-elapsed)/.38):0;
   let no=atWell&&well.choice==='decline'?ease((phaseTime-.73)/.31)*ease((2.24-phaseTime)/.38):
     shopping&&shrine.saved?ease((phaseTime-shrine.ponderTime)/.24)*ease((shrine.shopTime-phaseTime-.46)/.48):0;
   let bend=lean*1.02+heave*.58;
@@ -2741,7 +2748,8 @@ function drawHero(returnY=null){
     box(0,head+.012,z+.324,.55,.091,.105,0x201d27,3);
     box(0,head-.139,z+.359,.47,.202,.089,mail,2);
     for(let d of [-1,1]){
-      box(.13*d,head+.011,z+.383,.064,.034,.018,0xffd77b,4);
+      box(.138*d,head+.012,z+.379,.192,.073,.014,tint(h.skin,.58),3);
+      box(.13*d,head+.011,z+.391,.064,.034,.018,0xffd77b,4);
       box(.121*d,head-.139,z+.414,.029,.137,.027,iron,2);
       oval(.389*d,1.184+s,z,.218,.182,.285,steel,2,7);
       box(.382*d,1.06+s,z,.376,.072,.439,brass,2)
@@ -2753,7 +2761,7 @@ function drawHero(returnY=null){
     let hair=mage?0xb69bd6:0xa34220,shine=mage?0xe2d4fc:0xe57938;
     if(cleric)mailCoif(head,z);
     else oval(0,head,z-.048,.365,.391,.351,hair,3,9);
-    oval(0,head-.022,z+.144,.291,.293,.239,cleric?0xc28257:0xe3a278,3,9);
+    oval(0,head-.022,z+.144,.291,.293,.239,h.skin,3,9);
     for(let d of [-1,1]){
       if(!cleric){
         rod([.063,head+.274,z+.172],[d*.252,head+.109,z+.31],.116,hair,3,7,.074);
@@ -2785,10 +2793,12 @@ function drawHero(returnY=null){
     oval(0,head,z-.041,.379,.377,.358,cloak,3,9);
     oval(0,head+.203,z-.123,.284,.198,.262,tint(cloak,1.14),3,7);
     oval(0,head-.027,z+.201,.303,.28,.214,0x261d20,3,8);
+    oval(0,head+.009,z+.319,.229,.111,.125,tint(h.skin,.72),3,8);
     for(let i of [-1,1]){
       rod([i*.277,head-.19,z+.21],[i*.265,head+.115,z+.28],.066,tint(cloak,1.31),3);
       rod([i*.265,head+.115,z+.28],[0,head+.268,z+.236],.063,tint(cloak,1.51),3);
-      box(i*.103,head-.014,z+.404,.064,.041,.031,0xffd288,4)
+      box(i*.103,head+.028,z+.435,.119,.066,.028,0x261d20,3);
+      box(i*.103,head+.026,z+.453,.064,.041,.015,0xffd288,4)
     }
     rod([0,head+.26,z+.29],[0,head+.39,z-.084],.027,hem,2);
     box(0,head-.165,z+.323,.361,.114,.126,tint(cloak,.86),3);
@@ -4065,7 +4075,7 @@ function drawVitals(){
   spellButtons.length=0;
   globe(x,y,r,hero.hp,hero.max,false);
   let statusY=y-1.37*r,unit=clamp(Math.floor(r/14),1,3);
-  for(let kind of ['bleed','burn','chill','rot']){
+  for(let kind of ['bleed','burn','chill','rot','poison']){
     let effect=hero[kind];
     if(!effect)continue;
     let {label,color,interval}=ailments[kind];
@@ -4185,8 +4195,8 @@ function drawShop(){
     rect(0,a,width*p,1,'#b08a57');
     ornament(width*p/2,a,(width/2-3)*p,p)
   }
-  let title=saved?saveMessage.toUpperCase():bought?hero.purchase.reward:'PONDERING...';
-  text(title,width*p/2,4*p,p,bought?inks.g:ochre,true,saved?1:2);
+  let title=saved?saveMessage.toUpperCase():bought?hero.purchase.reward:item?.note??'PONDERING...';
+  text(title,width*p/2,4*p,p,bought?inks.g:ochre,true,saved||item?.note?1:2);
   for(let [i,o] of stock.entries()){
     let active=o===item||saved&&o.name===hero.savingFor,accent=bought?inks.g:ochre,detail=offerDetail(o);
     let x=(4+i%cols*cell)*p,y=(15+Math.floor(i/cols)*row)*p,cx=x+cell*p/2;
@@ -4209,7 +4219,7 @@ function drawShop(){
 function drawWellTitle(){
   let t=phaseTime-sipAt,poison=well.result==='poison',label,color=cream,alpha=1;
   if(poison){
-    if(t+1e-6>=poisonTime)return;
+    if(t+1e-6>=retchTime)return;
     label=ailments.poison.label;color=ailments.poison.color;alpha=.68+.32*cos(TAU*t)**2
   }else if(well.result==='heal'){
     label=well.change?'+'+well.change+' HP':'FULL HEALTH';color='#9cf4cf'
@@ -4257,6 +4267,36 @@ function duration(seconds){
 }
 const portraits=document.getElementById('portraits'),clericPortrait=document.getElementById('clericPortrait');
 await Promise.all([portraits.decode(),clericPortrait.decode()]);
+const skinTones=[
+  {skin:0xecaf85,tint:'#ffffff'},{skin:0xd99168,tint:'#eddbd1'},
+  {skin:0x9e5939,tint:'#bc9783'},{skin:0x733d29,tint:'#8e665a'}
+];
+// Masks in the original 576 x 620 portrait coordinates leave eyes, gear and hair untouched.
+const portraitSkin={
+  Rogue:'M214 261L216 230L277 190L311 151L357 189L390 232L380 263L300 245Z M232 221L273 221L256 231L240 230Z M323 220L363 215L352 227L334 228Z',
+  Warrior:'M172 201L246 218V236L172 213Z M290 218L361 201V213L290 236Z M196 211L235 217L218 223Z M300 217L339 211L317 223Z',
+  Mage:'M233 259L239 237L301 204L341 160H366L387 200L414 239L411 267L398 271L385 306L370 326L365 390L394 429L379 459L349 430L332 392L271 346L249 303Z M250 234Q270 218 293 239Q269 249 250 234Z M339 239Q361 215 385 229Q365 247 339 239Z M1 444Q14 432 54 480L64 452Q77 436 82 462L80 518L104 521L143 444Q161 427 164 450L135 527L156 532L184 480Q205 466 197 502L187 532L157 575L155 620H76L78 550L16 492Z M363 502L393 512L418 533L427 501L456 553L438 578Z',
+  Ranger:'M113 192L148 202L203 175L237 153L261 114L293 118L327 131L337 183L328 250L299 307L266 343L264 380L281 406L260 418L161 334L166 231L132 237Z M185 202Q207 190 235 211Q208 222 185 202Z M280 216Q304 195 327 205Q309 224 280 216Z',
+  Cleric:'M198 228Q200 184 284 184Q394 184 394 227L388 290L354 363Q303 444 245 362L211 301Z M218 245Q243 236 265 255Q237 266 218 245Z M322 253Q343 227 375 237Q355 260 322 253Z'
+};
+function preparePortraits(roll){
+  // Sample appearance independently so a cosmetic change never rerolls the dungeon.
+  let appearance=rng(roll);
+  return classes.map((job,i)=>{
+    let tone=skinTones[Math.floor(appearance()*skinTones.length)];
+    let image=document.createElement('canvas'),c=image.getContext('2d');
+    let w=image.width=portraits.naturalWidth/2,h=image.height=portraits.naturalHeight/2;
+    if(job.turnsUndead)c.drawImage(clericPortrait,0,0,w,h);
+    else c.drawImage(portraits,i%2*w,Math.floor(i/2)*h,w,h,0,0,w,h);
+    if(job.name==='Warrior'){
+      c.globalAlpha=.24;c.fillStyle='#'+tone.skin.toString(16)
+    }else{
+      c.globalCompositeOperation='multiply';c.fillStyle=tone.tint
+    }
+    c.fill(new Path2D(portraitSkin[job.name]),'evenodd');
+    return {image,skin:tone.skin}
+  })
+}
 function drawIntro(){
   let count=classes.length,t=phaseTime,cols=W/H<.8?2:W/H<1.24?3:count,rows=Math.ceil(count/cols);
   let gap=Math.max(5,Math.floor(Math.min(W,H)*.019));
@@ -4278,8 +4318,7 @@ function drawIntro(){
     if(active){rect(x+4,y+4,w-8,h-8,'#da853a');rect(x+5,y+5,w-10,h-10,'#2a1918')}
     let pw=portraits.naturalWidth/2,ph=portraits.naturalHeight/2,imgH=Math.round((w-12)*ph/pw),base=y+6+imgH;
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
-    if(job.turnsUndead)ctx.drawImage(clericPortrait,x+6,y+6,w-12,imgH);
-    else ctx.drawImage(portraits,i%2*pw,Math.floor(i/2)*ph,pw,ph,x+6,y+6,w-12,imgH);
+    ctx.drawImage(castPortraits[i].image,x+6,y+6,w-12,imgH);
     ctx.imageSmoothingEnabled=false;
     rect(x+6,base,w-12,1,border);
     for(let a of [0,1])for(let b of [0,1]){
