@@ -1071,7 +1071,7 @@ const spellBook={
   iceStorm:{name:'ICE STORM',key:'E',pad:5,cost:60,color:'#bdedff'},
   detectTraps:{name:'DETECT TRAPS',key:'R',pad:3,cost:90,duration:120,color:'#9bffe0'},
   shield:{name:'SHIELD',key:'F',pad:7,cost:45,color:'#b8d6ff'},
-  magicMissile:{name:'MAGIC MISSILE',key:'M',pad:6,cost:0,color:'#dcc1ff'},
+  magicMissile:{name:'MAGIC MISSILE',key:'M',pad:6,cost:5,color:'#dcc1ff'},
   chainBolt:{name:'CHAIN BOLT',key:'Z',pad:9,cost:45,color:'#f5db7d'},
   frostNova:{name:'FROST NOVA',key:'X',pad:10,cost:35,color:'#96edff'},
   lifeDrain:{name:'LIFE DRAIN',key:'C',pad:11,cost:50,color:'#ff879a'},
@@ -1521,7 +1521,7 @@ function play(cmd,dt){
   if(!h.swing){
     let aim=cmd.aim??cmd.move;
     if(aim!=null)h.a+=delta(aim,h.a)*Math.min(1,dt*19);
-    if(cmd.attack){
+    if(cmd.attack&&(!h.job.ranged||h.dagger)){
       h.combo=h.chain?h.combo%3+1:1;h.duration=[0,.441,.493,.659][h.combo]*(h.dagger?.74:h.job.name==='Warrior'?1.12:1);
       h.swing=h.duration;h.chain=h.swing+.56;h.struck=h.fireHit=false;
       if(cmd.aim!=null)h.a=cmd.aim;
