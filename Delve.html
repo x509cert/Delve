@@ -1115,7 +1115,7 @@ function buildArea(a){
   }else{
     stairs=pt(x+5.4*sign,z-3.51);
     shrine={...pt(x+2.04*sign,z-3.78),area:id,bought:false,name:pick(shopNames),vendor:depth%2?'male':'female',arrival:null,
-      stock:shopStock(),imbues:hero.job.name==='Rogue'&&!hero.mods.imbue?imbuements:[]};
+      stock:shopStock(),imbues:imbuements.filter(availableOffer)};
     marketStall();
     B.pose(x,0,z);
     for(let i=0;i<9;i++)box(sign*5.4,-.17-i*.169,-2.71-i*.445,3.6,.323,.465,tint(theme.trim,1-i*.068));
@@ -1445,28 +1445,42 @@ function seedMonsters(){
 const stormRadius=2.79,fallTime=1.5,spiritAt=fallTime+.64,reformAt=spiritAt+1.52,
   reformDuration=.8,reviveTime=reformAt+1.35,restartTime=15,introTime=3.8;
 const spellBook={
-  fireball:{name:'FIREBALL',key:'Q',pad:4,cost:30,color:'#ffb05c'},
-  iceStorm:{name:'ICE STORM',key:'E',pad:5,cost:60,color:'#bdedff'},
-  detectTraps:{name:'DETECT TRAPS',key:'R',pad:3,cost:90,duration:120,color:'#9bffe0'},
-  layTrap:{name:'LAY TRAP',key:'T',pad:6,cost:25,duration:4,reach:4.4,spread:PI*.7,color:'#cbed80'},
-  shield:{name:'SHIELD',key:'F',pad:7,cost:45,color:'#b8d6ff'},
-  magicMissile:{name:'MAGIC MISSILE',key:'M',pad:6,cost:5,color:'#dcc1ff'},
-  chainBolt:{name:'CHAIN BOLT',key:'Z',pad:9,cost:45,color:'#f5db7d'},
-  frostNova:{name:'FROST NOVA',key:'X',pad:10,cost:35,color:'#96edff'},
-  lifeDrain:{name:'LIFE DRAIN',key:'C',pad:11,cost:50,color:'#ff879a'},
-  smartBomb:{name:'SMART BOMB',key:'B',pad:8,cost:140,color:'#ffcf70',fuse:.36,damage:12,cooldown:30},
-  holyBolt:{name:'HOLY BOLT',key:'Q',pad:5,cost:20,color:'#ffe48a'},
-  fireSentinel:{name:'FIRE SENTINEL',key:'E',pad:6,cost:40,color:'#ff9a45'},
-  heal:{name:'HEAL',key:'H',pad:4,cost:45,color:'#8effae'}
+  fireball:{name:'FIREBALL',key:'Q',pad:4,cost:30,color:'#ffb05c',
+    effect:()=>`AREA BLAST + ${burnSeconds()}S OF BURNING`},
+  iceStorm:{name:'ICE STORM',key:'E',pad:5,cost:60,color:'#bdedff',
+    effect:()=>`SLOWS FOES. 5 HITS OF ${iceDamage()} DMG`},
+  detectTraps:{name:'DETECT TRAPS',key:'R',pad:3,cost:90,duration:120,color:'#9bffe0',
+    effect(){return `REVEAL AND AVOID TRAPS FOR ${this.duration}S`}},
+  layTrap:{name:'LAY TRAP',key:'T',pad:6,cost:25,duration:4,reach:4.4,spread:PI*.7,color:'#cbed80',
+    effect(){return `SLOWS FOES. 1 DMG/S FOR ${this.duration+extraTicks()}S`}},
+  shield:{name:'SHIELD',key:'F',pad:7,cost:45,duration:15,color:'#b8d6ff',
+    effect(){return `HALVE DIRECT DAMAGE FOR ${this.duration}S`}},
+  magicMissile:{name:'MAGIC MISSILE',key:'M',pad:6,cost:5,color:'#dcc1ff',
+    effect:()=>`HOMING SHOT FOR ${boltDamage('magicMissile')+hero.weaponDamage} DAMAGE`},
+  chainBolt:{name:'CHAIN BOLT',key:'Z',pad:9,cost:45,color:'#f5db7d',
+    effect:()=>'3 DMG EACH TO UP TO 4 FOES'},
+  frostNova:{name:'FROST NOVA',key:'X',pad:10,cost:35,color:'#96edff',
+    effect:()=>'2 DMG. PUSH AND SLOW FOES'},
+  lifeDrain:{name:'LIFE DRAIN',key:'C',pad:11,cost:50,color:'#ff879a',
+    effect:()=>'DEAL 4 DMG. HEAL UP TO 2 HP'},
+  smartBomb:{name:'SMART BOMB',key:'B',pad:8,cost:140,color:'#ffcf70',fuse:.36,damage:12,cooldown:30,
+    effect(){return `${this.damage} DMG TO ALL FOES ON SCREEN`}},
+  holyBolt:{name:'HOLY BOLT',key:'Q',pad:5,cost:20,color:'#ffe48a',
+    effect:()=>`KILL UNDEAD OR DEAL ${boltDamage('holyBolt')+hero.weaponDamage} DMG`},
+  fireSentinel:{name:'FIRE SENTINEL',key:'E',pad:6,cost:40,color:'#ff9a45',
+    effect:()=>`HOMING BLAST + ${burnSeconds()}S OF BURNING`},
+  heal:{name:'HEAL',key:'H',pad:4,cost:45,color:'#8effae',
+    effect:()=>`RESTORE UP TO ${hero.job.healPower??4} HP`}
 };
 const classes=[
-  {name:'Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',
+  {name:'Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',canImbue:true,
     skills:['fireball','iceStorm','detectTraps','shield','layTrap']},
-  {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',cloak:0x933928,weapon:'Greatsword',skills:[]},
+  {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',dodgePenalty:2,dodgeRecovery:1.5,
+    cloak:0x933928,weapon:'Greatsword',skills:[]},
   {name:'Mage',female:true,hp:6,dex:9,mana:150,regen:15,damage:1,armor:0,gear:'None',cloak:0x65519f,weapon:'Dagger',ranged:'magicMissile',daggerRange:1.27,
     skills:['fireball','iceStorm','shield','magicMissile','chainBolt','frostNova','lifeDrain','smartBomb']},
-  {name:'Rogue',female:true,hp:10,dex:12,mana:100,regen:5,damage:1,armor:0,gear:'Mail',cloak:0x396f47,weapon:'Bow',
-    ranged:'arrow',daggerRange:1.93,skills:['detectTraps','heal','layTrap']},
+  {name:'Ranger',female:true,hp:10,dex:12,mana:100,regen:5,damage:1,armor:0,gear:'Mail',cloak:0x396f47,weapon:'Bow',canImbue:true,
+    ranged:'arrow',daggerRange:1.93,skills:['heal']},
   {name:'Cleric',female:true,hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Chain Mail',cloak:0xffffff,weapon:'Mace',
     turnsUndead:true,skills:['holyBolt','fireSentinel','heal'],costs:{heal:75},healPower:6}
 ];
@@ -1549,6 +1563,8 @@ function unitName(o){
   return o.kind.replace(/([A-Z])/g,' $1').toUpperCase()
 }
 function extraTicks(){return Math.min(2,Math.floor((depth-1)/3))}
+function burnSeconds(){return (2+extraTicks())*ailments.burn.interval}
+function iceDamage(){return Math.round(.83+hero.torch*.065)}
 function afflict(o,kind,duration,trapKind){
   if(!o.hp)return;
   let {label,color,interval}=ailments[kind];
@@ -1742,12 +1758,14 @@ function restoreHealth(amount){
   h.hp=Math.min(h.hp+amount,h.max);
   ring(h,1.04,0x83e8ab,.56,.29);burst(h.x,.98,h.z,12,0x79ffbc,.45)
 }
+function boltDamage(kind){
+  return (kind==='holyBolt'?4:3)+Math.floor((kind==='arrow'?hero.sword:hero.torch)/2)
+}
 function shoot(target,kind){
   let arrow=kind==='arrow',holy=kind==='holyBolt';
   let h=hero,a=target?.hp&&clear(h,target,.12)?toward(h,target):h.a;
   h.a=a;
-  bolts.push({friendly:true,arrow,holy,x:h.x,z:h.z,a,target,speed:arrow?16:13,life:arrow?.65:.8,
-    damage:(holy?4:3)+Math.floor((arrow?h.sword:h.torch)/2)});
+  bolts.push({friendly:true,arrow,holy,x:h.x,z:h.z,a,target,speed:arrow?16:13,life:arrow?.65:.8,damage:boltDamage(kind)});
   if(arrow)fx('arrow')
 }
 function arcSpell(kind,target){
@@ -1836,7 +1854,7 @@ function castSpell(kind,target,move){
     h.detectTrapsUntil=runTime+spellBook.detectTraps.duration;ring(h,8.4,0x79e2c3,.84);ring(h,3.8,0xc3ffe5,.54,.24);
     burst(h.x,1.24,h.z,18,0x93f8d6,.73)
   }else if(kind==='shield'){
-    h.shieldUntil=runTime+15;ring(h,1.4,0xa7cfff,.48,.14);
+    h.shieldUntil=runTime+spellBook.shield.duration;ring(h,1.4,0xa7cfff,.48,.14);
     burst(h.x,1.1,h.z,20,0x8bbdff,.73)
   }else if(kind==='fireball'||sentinel){
     let speed=sentinel?6.4:10;
@@ -1919,7 +1937,7 @@ function updateSpells(dt){
           }
           continue
         }
-        if(hurt(o,.83+hero.torch*.065,toward(m,o),.4,'ice'))afflict(o,'chill',1.23)
+        if(hurt(o,iceDamage(),toward(m,o),.4,'ice'))afflict(o,'chill',1.23)
       }
       for(let b of breakables)if(propInReach(m,b,stormRadius))breakProp(b)
     }
@@ -1989,13 +2007,14 @@ function timers(o,dt){
 function dodge(a,side){
   let h=hero;
   interruptPotion();
-  h.swing=h.draw=h.evade=0;h.rollCd=side?.86:1.45;h.ifr=side?.29:.47;
+  h.swing=h.draw=h.evade=0;h.rollCd=(side?.86:1.45)*(h.job.dodgeRecovery??1);h.ifr=side?.29:.47;
   if(side){h.sidestep=.24;h.stepAngle=a;fx('step')}
   else{h.roll=.36;h.a=a;fx('roll')}
 }
 function dexRoll(){return 1+Math.floor(rand()*20)}
+function dodgeScore(){return hero.dexterity-(hero.job.dodgePenalty??0)}
 function dodgeArrow(p){
-  let h=hero,roll=dexRoll(),avoided=roll<=h.dexterity;
+  let h=hero,roll=dexRoll(),avoided=roll<=dodgeScore();
   h.lastArrow={roll,avoided,dodge:null};
   if(!avoided)return false;
   let side=rand()<.5?1:-1,dir;
@@ -2306,7 +2325,7 @@ function trapVisible(t){
 function avoidTrap(t){
   let h=hero,reason=spellTime('detectTraps')?'detected':h.roll?'roll':h.sidestep?'sidestep':'dexterity';
   let roll=reason==='dexterity'?dexRoll():null;
-  t.avoided=roll===null||roll<=h.dexterity;
+  t.avoided=roll===null||roll<=dodgeScore();
   h.lastTrap={kind:t.kind,reason,roll,avoided:t.avoided};
   if(t.avoided){
     if(!h.roll&&!h.sidestep)h.evade=.52;
@@ -2386,8 +2405,8 @@ const offers=[
   {name:'ALCHEMIST',icon:'flask',price:25,detail:['+1 POTION','RESTORES 3 HP'],
     note:'GAIN A POTION THAT HEALS 3 HP'},
   {name:'ENCHANTER',icon:'crystal',price:45},
-  {name:'TREASURE VAULT',icon:'vault',price:35,detail:['UNLOCK A','GUARDED RELIC'],
-    note:'DEFEAT THE GUARD TO WIN A RELIC'},
+  {name:'TREASURE VAULT',icon:'vault',price:35,detail:['OPEN VAULT','THIS FLOOR'],
+    note:'UNLOCK VAULT. KILL GUARD FOR A RELIC'},
   {name:'FERRYMAN',icon:'ferry',price:75,detail:['REVIVE ONCE','AT HALF HP'],
     note:'RETURN FROM DEATH ONCE AT HALF HP'},
   {name:'HONED',icon:'sword',mod:'honed',price:55,bonus:1},
@@ -2397,18 +2416,18 @@ const offers=[
   {name:'GRAVEBANE',icon:'skull',mod:'undead',price:65,detail:['+1 DAMAGE','VS UNDEAD'],
     note:'WEAPONS DEAL +1 DAMAGE TO UNDEAD'},
   {name:'POISON ARROWS',icon:'venom',mod:'venom',price:115},
-  {name:'FROST RUNE',icon:'iceStorm',mod:'frost',price:80,detail:['25% CHILL','FOR 2 SEC'],
-    note:'25% ON HIT: SLOW FOES FOR 2 SEC'},
+  {name:'FROST RUNE',icon:'iceStorm',mod:'frost',price:80,detail:['25% ON HIT','SLOW FOR 2S'],
+    note:'25% CHANCE ON HIT TO SLOW FOR 2S'},
   {name:'EMBER RUNE',icon:'fireball',mod:'ember',price:90},
   {name:'SOUL SIPHON',icon:'lifeDrain',mod:'siphon',price:130,detail:['20% ON KILL','HEAL 1 HP'],
     note:'20% CHANCE TO HEAL 1 HP PER KILL'},
   {name:'RING OF VIGOR',icon:'ring',mod:'vigor',price:105,detail:['+3 MAX HP','HEAL 3 HP NOW'],
     note:'HEALS 3 HP NOW. +3 MAX HP THIS RUN'},
-  {name:'RING OF WIND',icon:'ring',mod:'wind',price:85,detail:['+25% DODGE','SPEED'],
+  {name:'RING OF WIND',icon:'ring',mod:'wind',price:85,detail:['ROLL / DODGE','25% FASTER'],
     note:'ROLLS AND SIDESTEPS ARE 25% FASTER'},
   {name:'FORTUNE RING',icon:'ring',mod:'fortune',price:75,detail:['+1 GOLD','PER KILL'],
     note:'GAIN 1 EXTRA GOLD PER KILL'},
-  {name:'ARCANE RING',icon:'ring',mod:'arcane',price:100,detail:['+3 MANA','PER SECOND'],
+  {name:'ARCANE RING',icon:'ring',mod:'arcane',price:100,detail:['REGAIN 3 MORE','MANA PER SEC'],
     note:'REGAIN 3 EXTRA MANA EVERY SECOND'}
 ];
 const imbuements=[
@@ -2418,7 +2437,7 @@ const imbuements=[
 ].map(o=>({...o,mod:'imbue',price:120,name:o.element.toUpperCase()+' IMBUE'}));
 const selectionTime=1.6,arrivalTime=.92,saveMessage='I will save gold until next time!';
 function availableOffer(o){
-  if(o.element&&hero.job.name!=='Rogue'||o.mod&&hero.mods.imbue?.rune===o.mod)return false;
+  if(o.element&&!hero.job.canImbue||o.mod&&hero.mods.imbue?.rune===o.mod)return false;
   return !hero.mods[o.mod]&&(o.mod!=='venom'||hero.job.ranged==='arrow')&&
     (o.mod!=='arcane'||hero.maxMana)&&(o.mod!=='undead'||!hero.job.turnsUndead)
 }
@@ -2428,32 +2447,35 @@ function shopStock(){
 function enchantSpell(h){
   return h.job.skills.includes('heal')?'heal':h.casts.iceStorm>h.casts.fireball?'iceStorm':'fireball'
 }
+const manaRegenReward='REGAIN 2 MORE MANA PER SECOND',critReward='+8% CRITICAL HIT CHANCE';
+function discountNote(spell){return spellBook[spell].name+' COSTS 5 LESS MANA PER CAST'}
 function offerNote(o){
   if(o.note)return o.note;
   let extra=extraTicks();
-  if(o.element==='poison')return `+1 DMG AND 1-2 POISON/S FOR ${3+extra}-${4+extra}S`;
-  if(o.element==='cold')return '+1 COLD DMG AND SLOW FOR 2S';
-  if(o.element==='fire')return `+1 FIRE DMG AND ${2+extra} BURN OVER ${4+2*extra}S`;
-  if(o.mod==='venom')return `ARROWS: 1-2 POISON DMG/S FOR ${3+extra}-${4+extra}S`;
-  if(o.mod==='ember')return `25% ON HIT: BURN FOR ${2+extra} DMG OVER ${4+2*extra}S`;
-  if(o.bonus)return '+'+o.bonus+' WEAPON DAMAGE'+(o.crit?' AND +'+o.crit+'% CRIT':' ON EVERY HIT');
-  if(o.icon==='sword')return '+1 MELEE AND BOW DAMAGE'+(hero.critChance<.64?' OR +8% CRIT':'');
+  if(o.element==='poison')return `+1 DMG ON HIT AND 1-2 DMG/S FOR ${3+extra}-${4+extra}S`;
+  if(o.element==='cold')return '+1 COLD DMG ON HIT AND SLOW FOR 2S';
+  if(o.element==='fire')return `+1 DMG ON HIT AND ${2+extra} BURN DMG OVER ${burnSeconds()}S`;
+  if(o.mod==='venom')return `ARROWS DEAL 1-2 POISON DMG/S FOR ${3+extra}-${4+extra}S`;
+  if(o.mod==='ember')return `25% ON HIT: ${2+extra} BURN DAMAGE OVER ${burnSeconds()}S`;
+  if(o.bonus)return '+'+o.bonus+' WEAPON DAMAGE'+(o.crit?' AND +'+o.crit+'% CRIT CHANCE':' PER HIT');
+  if(o.icon==='sword')return '+1 MELEE AND BOW DAMAGE'+(hero.critChance<.64?' OR '+critReward:'');
   if(!hero.maxMana)return hero.dexterity>=20?'DEXTERITY IS ALREADY AT MAXIMUM':
-    '+'+Math.min(2,20-hero.dexterity)+' DEX TO DODGE TRAPS AND ARROWS';
+    '+'+Math.min(2,20-hero.dexterity)*5+'% CHANCE TO DODGE TRAPS AND ARROWS';
   let spell=enchantSpell(hero);
-  return (hero.spellCost[spell]>10?'-5 '+spellBook[spell].name+' COST OR ':'')+'+2 MANA/SEC'
+  return (hero.spellCost[spell]>10?discountNote(spell)+' OR ':'')+manaRegenReward
 }
 function offerDetail(o){
+  if(o===shrine.choice)return ['PURCHASED','THIS VISIT'];
   if(hero.mods[o.mod])return ['EQUIPPED','THIS RUN'];
   if(o.icon==='flask'&&hero.pots>=potionCap)return ['POTIONS FULL','LIMIT '+potionCap];
   if(o.mod==='venom')return ['1-2 DMG/SEC',`FOR ${3+extraTicks()}-${4+extraTicks()} SEC`];
-  if(o.mod==='ember')return ['25% BURN',`${2+extraTicks()} FIRE DMG`];
-  if(o.bonus)return ['+'+o.bonus+' DAMAGE',o.crit?'+'+o.crit+'% CRIT':'ALL WEAPONS'];
+  if(o.mod==='ember')return ['25% ON HIT',`${2+extraTicks()} DMG OVER ${burnSeconds()}S`];
+  if(o.bonus)return ['+'+o.bonus+' WEAPON DMG',o.crit?'+'+o.crit+'% CRIT RATE':'PER HIT'];
   if(o.icon==='ferry'&&hero.ferry==='ready')return ['REVIVAL HELD','LIMIT ONE'];
   if(o.detail)return o.detail;
-  if(o.icon==='sword')return hero.critChance<.64?['+1 DAMAGE OR','+8% CRIT']:['+1 WEAPON','DAMAGE'];
+  if(o.icon==='sword')return hero.critChance<.64?['+1 DAMAGE OR','+8% CRIT RATE']:['+1 MELEE AND','BOW DAMAGE'];
   if(!hero.maxMana)return hero.dexterity>=20?['DEXTERITY','AT MAXIMUM']:['+'+Math.min(2,20-hero.dexterity)+' DEXTERITY','BETTER DODGES'];
-  return hero.spellCost[enchantSpell(hero)]>10?['-5 SPELL COST','OR +2 MANA/S']:['+2 MANA','PER SECOND']
+  return hero.spellCost[enchantSpell(hero)]>10?['SAVE 5 MP/CAST','OR +2 MP/SEC']:['REGAIN 2 MORE','MANA PER SEC']
 }
 function canBuy(o){
   return gold>=o.price&&availableOffer(o)&&
@@ -2518,7 +2540,7 @@ function buyOffer(){
   }else switch(o.icon){
     case 'sword':
       if(h.critChance<.64&&rand()<.5){
-        h.critChance=(Math.round(h.critChance*100)+8)/100;reward='+8% CRIT CHANCE'
+        h.critChance=(Math.round(h.critChance*100)+8)/100;reward=critReward
       }else{h.sword+=2;reward='+1 MELEE AND BOW DAMAGE'}
       break;
     case 'flask':
@@ -2529,8 +2551,8 @@ function buyOffer(){
       }
       let spell=enchantSpell(h);
       if(h.spellCost[spell]>10&&rand()<.5){
-        h.spellCost[spell]-=5;reward=spellBook[spell].name+' -5 MANA'
-      }else{h.manaRegen+=2;reward='+2 MANA / SEC'}
+        h.spellCost[spell]-=5;reward=discountNote(spell)
+      }else{h.manaRegen+=2;reward=manaRegenReward}
       break
     }
     case 'vault':
@@ -2557,9 +2579,9 @@ function shop(dt){
 }
 function claimRelic(){
   if(rand()<.5){
-    hero.sword+=4;vault.relic='SUNBLADE';note('SUNBLADE  +2 DAMAGE');logEvent('+2 MELEE AND BOW DAMAGE',inks.g)
+    hero.sword+=4;vault.relic='SUNBLADE';note('SUNBLADE +2 MELEE/BOW DMG');logEvent('+2 MELEE AND BOW DAMAGE',inks.g)
   }else{
-    hero.max+=4;hero.hp+=4;vault.relic='RUBY CHARM';note('RUBY CHARM  +4 HP');logEvent('HEALS 4 HP NOW. +4 MAX HP THIS RUN',inks.g)
+    hero.max+=4;hero.hp+=4;vault.relic='RUBY CHARM';note('RUBY CHARM  +4 MAX HP');logEvent('HEALS 4 HP NOW. +4 MAX HP THIS RUN',inks.g)
   }
   burst(hero.x,1.61,hero.z,24,0xffd56d);ring(hero,2.1,0xffcc59,.7);fx('key')
 }
@@ -2617,10 +2639,10 @@ function visitWell(dt){
 }
 const bulwarkRadius=1.38,scrollChance=.1;
 const scrolls=[
-  {scroll:'invisibility',duration:20,note:'HIDDEN FROM MONSTERS',color:0x98dfff},
-  {scroll:'healing',note:'FULL HEAL AT 1 HP ONCE',color:0x84ef96},
-  {scroll:'resilience',note:'-1 INCOMING DAMAGE THIS RUN',color:0xffcc73},
-  {scroll:'bulwark',duration:20,note:'PUSHES ENEMIES BACK',color:0xffdc91}
+  {scroll:'invisibility',duration:20,note:'HIDES YOU FROM MONSTERS',color:0x98dfff},
+  {scroll:'healing',note:'RESTORES ALL HP ONCE AT 1 HP',color:0x84ef96},
+  {scroll:'resilience',note:'TAKE 1 LESS DAMAGE PER HIT THIS RUN',color:0xffcc73},
+  {scroll:'bulwark',duration:20,note:'PUSHES NEARBY FOES AWAY',color:0xffdc91}
 ].map(o=>({...o,icon:'scroll',name:'SCROLL OF '+o.scroll.toUpperCase()}));
 function loseSight(o){
   o.alert=false;o.wind=o.dash=o.block=0
@@ -3131,11 +3153,11 @@ function state(){
   let h=hero;
   let props=kind=>breakables.filter(b=>b.kind===kind).map(({x,z,broken,result})=>({x,z,broken,result}));
   return {hero:{x:h.x,y:heroHeight(),z:h.z,running:phase==='play'&&!!h.running,health:h.hp,hp:h.hp,maxHealth:h.max,potions:h.pots,maxPotions:potionCap,sword:h.sword,torch:h.torch,
-    class:h.job.name,loadout:h.job.name==='Rogue'?h.job.weapon:h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
+    class:h.job.name,loadout:h.job.name==='Rogue'||h.job.name==='Ranger'?h.job.weapon:h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
     scrolls:Object.fromEntries(Object.entries(h.scrolls).map(([k,v])=>[k,v===true?true:v-runTime])),
     meleeDamage:h.job.damage+h.weaponDamage+Number(!!h.mods.imbue)+Math.floor(h.sword/2),upgrades:Object.keys(h.mods),imbue:h.mods.imbue?.element??null,
     light:h.job.turnsUndead?'Orb':'Torch',skills:[...h.job.skills],mana:h.mana,maxMana:h.maxMana,casts:{...h.casts},casting:h.cast?h.lastSpell:null,shield:spellTime('shield'),
-    dexterity:h.dexterity,evading:h.evade>0||h.sidestep>0,slowed:h.slow>0||h.chill>0,chilled:h.chill>0,detectTraps:spellTime('detectTraps')>0,
+    dexterity:h.dexterity,dodgeChance:dodgeScore()/20,dodgeCooldown:h.rollCd,evading:h.evade>0||h.sidestep>0,slowed:h.slow>0||h.chill>0,chilled:h.chill>0,detectTraps:spellTime('detectTraps')>0,
     detectTrapsTime:spellTime('detectTraps'),smartBombCooldown:spellTime('smartBomb'),lastTrap:h.lastTrap&&{...h.lastTrap},
     lastArrow:h.lastArrow&&{...h.lastArrow},sidestepping:h.sidestep>0,rotTicks:h.rot?.ticks??0,poisonTicks:h.poison?.ticks??0,
     critChance:h.critChance,crits:h.crits,burnTicks:h.burn?.ticks??0,bleedTicks:h.bleed?.ticks??0,ferry:h.ferry,
@@ -5227,13 +5249,13 @@ function cachedArt(key,w,h,paint){
   }
   return hudArt.get(key)
 }
-function text(str,x,y,s,col=cream,center=false,spacing=1){
+function text(str,x,y,s,col=cream,center=false,spacing=1,outline=shade){
   str=String(str);
   let w=(str.length*(5+spacing)-spacing)*s;
   x=Math.round(x-(center?w*.5:0));y=Math.round(y);
-  let image=cachedArt(`${str}:${s}:${spacing}:${col}`,w+2,8*s+2,c=>{
+  let image=cachedArt(`${str}:${s}:${spacing}:${col}:${outline}`,w+2,8*s+2,c=>{
     for(let shadow=1;shadow>=0;shadow--){
-      c.fillStyle=shadow?shade:col;
+      c.fillStyle=shadow?outline:col;
       for(let i=0;i<str.length;i++){
         let glyph=letters[str[i]]||letters[' '];
         for(let j=0;j<7;j++){
@@ -5249,6 +5271,19 @@ function text(str,x,y,s,col=cream,center=false,spacing=1){
   });
   ctx.drawImage(image,x-1,y-1);
   return w
+}
+function twoLines(str,limit){
+  if(str.length<=limit)return [str];
+  let mid=str.length/2,split=str.indexOf(' OR ');
+  if(split<0){
+    let a=str.lastIndexOf(' ',mid),b=str.indexOf(' ',mid);
+    split=b<0||mid-a<b-mid?a:b
+  }
+  return split<0?[str]:[str.slice(0,split),str.slice(split+1)]
+}
+function fitLine(str,x,y,s,width,color=cream){
+  ctx.save();ctx.translate(x,y);ctx.scale(Math.min(1,width/((str.length*6-1)*s)),1);
+  text(str,0,0,s,color,true);ctx.restore()
 }
 const icons={
   scroll:['.yyyyyyyyy','ywyyyyyywy','.wwwwwwwy.','.waaaawwy.','.waaawwwy.','.wwwwwwwy.','.wwwrrwwy.','.wwrhrrwy.','yyyyrryyy.','ywwwwwwyy.'],
@@ -5350,7 +5385,8 @@ function globe(x,y,r,value,max,mana){
   text(label,0,-3.5*unit,unit,cream,true);ctx.restore()
 }
 function purchaseEffect(p){
-  if(p.offer.scroll&&p.offer.duration)return p.reward+' '+Math.ceil(hero.scrolls[p.offer.scroll]-runTime-1e-6)+'S';
+  if(p.offer.scroll&&p.offer.duration)return p.reward+'. '+Math.ceil(hero.scrolls[p.offer.scroll]-runTime-1e-6)+'S LEFT';
+  if(p.offer.icon==='ferry'&&hero.ferry==='spent')return 'REVIVAL USED';
   return p.offer.mod?offerNote(p.offer):p.reward
 }
 function drawPurchases(){
@@ -5364,8 +5400,7 @@ function drawPurchases(){
   rect(0,top,W,height,'#100d11f2');rect(0,top,W,1,'#8d693e');
   for(let i=0;i<count;i++){
     let entry=items[start+i],{offer,count:n}=entry,label=offer.name+(n>1?' X'+n:'');
-    let effect=purchaseEffect(entry),split=effect.lastIndexOf(' ',19);
-    let lines=effect.length>19&&split>0?[effect.slice(0,split),effect.slice(split+1)]:[effect];
+    let lines=twoLines(purchaseEffect(entry),20);
     let x=W/2+(i-count/2)*width;
     if(i)rect(x,top+5,1,height-10,'#6a513e');
     ctx.save();ctx.translate(Math.round(x),top+1);ctx.scale(scale/p,scale/p);
@@ -5396,16 +5431,21 @@ function drawVitals(foot){
   }
   let f=clamp(Math.round(r/24),2,3),left=x+gap+Math.round(1.43*r),skills=hero.job.skills;
   if(!hero.maxMana){
-    icon('shield',x+1.42*r,y-4.5*f,f);text('-1',x+1.42*r+11*f,y-3.5*f,f,cream);
-    return x+1.42*r+23*f
+    let left=x+1.42*r,width=Math.min(148*f,W-left-margin);
+    let scale=width/(148*f);
+    ctx.save();ctx.translate(left,y);ctx.scale(scale,scale);
+    icon('shield',0,-15*f,f);
+    text('PLATE BLOCKS '+hero.job.armor+' DAMAGE',12*f,-14*f,f,ochre);
+    text(dodgeScore()*5+'% TRAP AND ARROW DODGE',0,-4*f,f,cream);
+    text('DODGE COOLDOWN +'+Math.round((hero.job.dodgeRecovery-1)*100)+'%',0,6*f,f,cream);
+    ctx.restore();return left+width
   }
   globe(x+gap,y,r,hero.mana,hero.maxMana,true);
   if(phase==='well')return x+gap+1.24*r;
   let compact=H<490&&W>=480,cols=compact?Math.min(skills.length,W<630?2:Math.ceil(skills.length/2)):skills.length>4&&W>=550?2:1;
   if(skills.length>6&&W>=630)cols=3;
-  let units=skills.includes('detectTraps')?128:120;
-  let rows=Math.ceil(skills.length/cols),w=Math.min(units*f,Math.floor((W-left-margin+2)/cols)-2),scale=w/(units*f);
-  let h=Math.min(Math.max(36,17*f),Math.floor((H*.388-foot*.75)/rows)-2);
+  let rows=Math.ceil(skills.length/cols),w=Math.min(140*f,Math.floor((W-left-margin+2)/cols)-2);
+  let h=Math.min(22*f,Math.floor((H*.388-foot*.75)/rows)-2);
   let start=Math.min(y-rows*(h+2)/2+1,H-foot-rows*(h+2)+2-margin);
   for(let [i,kind] of skills.entries()){
     let bx=left+i%cols*(w+2),top=Math.round(start+Math.floor(i/cols)*(h+2));
@@ -5413,27 +5453,81 @@ function drawVitals(foot){
     spellButtons.push({kind,x:bx,y:top,w,h});
     rect(bx,top,w,h,'#100d10');rect(bx+2,top+2,w-4,h-4,active?inks.g:ready?'#af8452':'#5a4b43');
     rect(bx+3,top+3,w-6,h-6,'#21191c');
-    ctx.save();ctx.translate(bx,top+h/2);ctx.scale(scale,scale);
-    ctx.globalAlpha=ready||active?1:.68;
-    let {name,color,key}=spellBook[kind];
-    text(key,3*f,-3.5*f,f,cream);
-    icon(kind,10*f,-4.5*f,f);
-    text(name,21*f,-3.5*f,f,active?inks.g:cream);
-    let value=time?Math.ceil(time-1e-6):hero.spellCost[kind];
-    if(active&&kind==='detectTraps')value=duration(value).slice(-4);
-    if(cooling||active&&kind==='layTrap'){value+='S';ctx.globalAlpha=1}
-    text(value,(units-2-6*String(value).length)*f,-3.5*f,f,color);
-    ctx.restore()
+    let spell=spellBook[kind],seconds=Math.ceil(time-1e-6);
+    let value=cooling?'READY IN '+seconds+'S':active?(kind==='detectTraps'?duration(seconds).slice(-4):seconds+'S')+' LEFT':hero.spellCost[kind]+' MANA';
+    let scale=Math.min(1,(h-6)/(18*f),(w-12)/((30+6*(spell.name.length+value.length))*f));
+    ctx.save();ctx.translate(bx+6,top+h*.32);ctx.scale(scale,scale);
+    ctx.globalAlpha=ready||time?1:.74;
+    text(spell.key,0,-3.5*f,f,ochre);icon(kind,8*f,-4.5*f,f);
+    text(spell.name,20*f,-3.5*f,f,active?inks.g:cream);
+    text(value,(w-12)/scale-(6*value.length-1)*f,-3.5*f,f,spell.color);
+    ctx.restore();
+    let effect=spell.effect(),size=Math.min(f*.78,(h-6)/18,(w-12)/(effect.length*6));
+    ctx.save();ctx.translate(bx+6,top+h*.74);ctx.scale(size/f,size/f);
+    text(effect,0,-3.5*f,f,'#dfccb1');ctx.restore()
   }
   return left+cols*(w+2)-2
+}
+function logScroll(w,top,height,s){
+  // Crop the sheet between two fixed rolls so the grain stays still as lines arrive.
+  let paper=cachedArt('log-scroll',180,224,c=>{
+    let noise=rng(8321);
+    function block(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+    let wash=c.createLinearGradient(0,0,180,0);
+    for(let [p,color] of [[0,'#754323'],[.06,'#cd995b'],[.16,'#e0b879'],[.48,'#edcf98'],[.84,'#e2ba7e'],[.94,'#c89354'],[1,'#744124']])wash.addColorStop(p,color);
+    for(let y=7;y<217;y++){
+      let l=5+Math.floor(2*noise()+1.1*sin(y*.19)),r=175-Math.floor(2*noise()+sin(y*.21));
+      block(l-1,y,r-l+2,1,'#522e1a');block(l,y,r-l,1,wash);
+      block(l+1,y,r-l-2,1,noise()<.5?'#fff2bf0c':'#78411d0b')
+    }
+    for(let i=0;i<1900;i++){
+      let x=Math.floor(8+164*noise()),y=Math.floor(8+208*noise());
+      block(x,y,1+Math.floor(noise()*3),1,noise()<.5?'#74381919':'#ffedb61d')
+    }
+    for(let side of [0,1]){
+      let x=side?169:10;
+      block(x,9,1,206,'#96532399');block(x+1,9,1,206,'#fff2bb88');
+      c.save();if(side){c.translate(180,224);c.rotate(PI)}
+      block(5,7,170,5,'#652d163d');block(6,7,168,2,'#64291a6b');
+      let colors=['#422318','#a56b35','#edc382','#ffe5a5','#dab170','#ae7338','#714021','#412118'];
+      for(let j=0;j<8;j++){
+        let pad=j===0||j===7?4:j===1||j===6?2:1;
+        block(pad,j,180-2*pad,1,colors[j])
+      }
+      for(let x of [6,171]){
+        block(x,1,3,6,'#68391d');block(x+1,2,1,3,'#d99947')
+      }
+      block(2,2,3,4,'#6f3a21');block(3,3,2,1,'#efc885');
+      for(let i=0;i<80;i++)block(10+Math.floor(noise()*157),1+Math.floor(noise()*6),1,1,'#5c321d38');
+      c.restore()
+    }
+  });
+  let left=-6*s,width=w+12*s;
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  let opacity=ctx.globalAlpha;
+  ctx.globalAlpha=opacity*.76;
+  let slice=Math.ceil(height/s)+4;
+  ctx.drawImage(paper,0,216-slice,180,slice,left,top-2*s,width,height+4*s);
+  ctx.globalAlpha=opacity*.89;
+  ctx.drawImage(paper,0,0,180,10,left,top-10*s,width,10*s);
+  ctx.drawImage(paper,0,214,180,10,left,top+height,width,10*s);
+  ctx.restore()
+}
+function logInk(color){
+  if(color===cream)return '#291913';
+  if(color===ochre||color==='#ffcf4d')return '#653009';
+  let rgb=parseInt(color.slice(1),16),r=rgb>>16,g=rgb>>8&255,b=rgb&255;
+  if(r>g&&r>b)return '#7b160e';
+  return g>b?'#07402e':'#25245a'
 }
 function drawLog(x,y,title,hunted){
   if(!events.length)return;
   let portrait=W<700&&H>W,rows=portrait?14:H<640?16:18;
-  y+=(portrait?hunted?49:36:24)*px;
   let s=clamp(Math.round(H/360),2,6),w=164*s;
   let bottom=H*(portrait?.4:.73),width=Math.min(w,W*(portrait?.72:.31));
-  if(spellButtons.length&&spellButtons[0].x<x+width)bottom=Math.min(bottom,spellButtons[0].y-4);
+  let rim=Math.ceil(9*width/164);
+  y+=(portrait?hunted?49:36:24)*px+rim;
+  if(spellButtons.length&&spellButtons[0].x<x+width)bottom=Math.min(bottom,spellButtons[0].y-4-rim);
   let space=(bottom-y)/rows;
   let scale=.9*Math.min(width/w,space/(9*s));
   if(scale<=0)return;
@@ -5455,24 +5549,28 @@ function drawLog(x,y,title,hunted){
   for(let e of events)slide+=1-ease((age-e.at)/.2);
   ctx.save();
   ctx.translate(x,y);ctx.scale(scale,scale);
+  let height=Math.min(rows,events.length-slide)*line;
+  ctx.globalAlpha=clamp(height/line)*clamp(eventLife-age+events.at(-1).at);
+  logScroll(w,rows*line-height,height,s);
+  ctx.globalAlpha=1;
   ctx.beginPath();ctx.rect(0,0,w,rows*line);ctx.clip();
-  let band=ctx.createLinearGradient(0,0,w,0);
-  band.addColorStop(0,'#0b090de0');band.addColorStop(.73,'#0b090d9c');band.addColorStop(1,'#0b090d00');
   for(let i=events.length-1;i>=0;i--){
     let row=events.length-1-i-slide;
     if(row>=rows)break;
     if(row<=-1)continue;
     let {message,color,at}=events[i],top=Math.round((rows-1-row)*line);
-    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.025*Math.max(0,row));
-    rect(0,top,w,line,band);rect(0,top+s,s,line-2*s,color);
-    ctx.save();ctx.translate(4*s,top+inset);
+    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.012*Math.max(0,row));
+    let ink=logInk(color);
+    rect(7*s,top+2*s,s,line-4*s,ink);
+    ctx.save();ctx.translate(10*s,top+inset);
     let coin=message.indexOf('GOLD'),units=message.length*6-(coin<0?0:15);
-    ctx.scale(Math.min(1,(w-6*s)/(units*s)),1);
-    if(coin<0)text(message,0,0,s,color);
+    ctx.scale(Math.min(1,(w-17*s)/(units*s)),1);
+    function write(str,x){text(str,x,0,s,ink,false,1,'#ffe4a933')}
+    if(coin<0)write(message,0);
     else{
-      text(message.slice(0,coin),0,0,s,color);
+      write(message.slice(0,coin),0);
       icon('coin',coin*6*s,-s,s);
-      if(coin+4<message.length)text(message.slice(coin+4),(coin*6+9)*s,0,s,color)
+      if(coin+4<message.length)write(message.slice(coin+4),(coin*6+9)*s)
     }
     ctx.restore()
   }
@@ -5522,7 +5620,7 @@ function drawDuel(){
     text(d.blows.length+'. '+last.line,mid,bottom-32*s,s,last.mine?inks.g:'#ff9376',true);
     icon(d.won?d.item.icon:'coin',mid-(label.length*3+12)*s,bottom-22*s,s);
     text(label,mid+6*s,bottom-21*s,s,d.won?inks.g:ochre,true);
-    text(detail,mid,bottom-8*k,k,cream,true)
+    fitLine(detail,mid,bottom-8*k,k,W-12)
   }else{
     rect(mid-81*s,bottom-42*s,162*s,47*s,'#0c0910d9');
     let hint=d.approach?'FIRST TO 1 HP YIELDS':mode==='attract'?unitName(d.heroTurn?hero:o)+' ATTACKS':d.heroTurn?'SPACE  STRIKE':'SHIFT  PARRY';
@@ -5543,7 +5641,7 @@ function drawImbues(item,width,y,p,stack){
   text(cost,95*p,(y+2)*p,p,ready?cream:'#ff9170');
   text('+1 DMG ON HIT',(stack?125:8)*p,(y+(stack?2:13))*p,p,cream);
   if(stack)y+=13;
-  let m=ctx.getTransform(),effects=['1-2 DMG/S','SLOW 2S','BURN '+(4+2*extraTicks())+'S'];
+  let m=ctx.getTransform(),effects=['1-2 DMG/S','SLOW 2S','BURN '+burnSeconds()+'S'];
   for(let [i,o] of shrine.imbues.entries()){
     let active=item===o,accent='#'+o.color.toString(16),x=left+cell*i;
     let key=controllerPresent?['X','Y','B'][i]:i+1;
@@ -5569,7 +5667,7 @@ function drawShop(foot){
   }
   text(bought||saved?'!':'?',x+6*s,y-(26+sin(age*6))*s,2*s,bought?inks.g:ochre,true);
   let stack=W<700&&H>W,stock=shrine.stock,cols=stack?1:stock.length,cell=stack?208:96,row=stack?25:48;
-  let width=cols*cell+8,base=(stack?stock.length:1)*row+19,service=shrine.imbues.length>0;
+  let header=stack?25:15,width=cols*cell+8,base=(stack?stock.length:1)*row+header+4,service=shrine.imbues.length>0;
   let height=base+(service?(stack?39:26):0);
   let bottom=foot+(audio?9:Math.max(24,H*.049));
   let scale=Math.min((W-24)/width,H*(service?.36:.316)/height,Math.max(.5,(H*.47-bottom)/height),4);
@@ -5584,10 +5682,11 @@ function drawShop(foot){
   }
   let title=saved?saveMessage.toUpperCase():bought?hero.purchase.reward:item?offerNote(item):'PONDERING...';
   if(visitShop()&&age<shrine.shortUntil)title='NEED '+(shrine.imbues[0].price-gold)+' MORE GOLD TO IMBUE';
-  text(title,width*p/2,4*p,p,bought?inks.g:ochre,true);
+  let lines=twoLines(title,Math.floor((width-8)/6));
+  for(let [i,line] of lines.entries())fitLine(line,width*p/2,(4+(stack&&lines.length===1?5:0)+i*10)*p,p,(width-8)*p,bought?inks.g:ochre);
   for(let [i,o] of stock.entries()){
     let active=o===item||saved&&o.name===hero.savingFor,accent=bought?inks.g:ochre,detail=offerDetail(o);
-    let x=(4+i%cols*cell)*p,y=(15+Math.floor(i/cols)*row)*p,cx=x+cell*p/2;
+    let x=(4+i%cols*cell)*p,y=(header+Math.floor(i/cols)*row)*p,cx=x+cell*p/2;
     ctx.globalAlpha=active?1:!bought&&canBuy(o)?.89:.54;
     rect(x,y,(cell-1)*p,(row-1)*p,active?accent:'#725944');
     rect(x+p,y+p,(cell-3)*p,(row-3)*p,active?bought?'#153338':'#50331e':'#211a1c');
@@ -5673,7 +5772,7 @@ const portraitSkin={
   Rogue:'M214 261L216 230L277 190L311 151L357 189L390 232L380 263L300 245Z M232 221L273 221L256 231L240 230Z M323 220L363 215L352 227L334 228Z',
   Warrior:'M172 201L246 218V236L172 213Z M290 218L361 201V213L290 236Z M196 211L235 217L218 223Z M300 217L339 211L317 223Z',
   Mage:'M233 259L239 237L301 204L341 160H366L387 200L414 239L411 267L398 271L385 306L370 326L365 390L394 429L379 459L349 430L332 392L271 346L249 303Z M250 234Q270 218 293 239Q269 249 250 234Z M339 239Q361 215 385 229Q365 247 339 239Z M1 444Q14 432 54 480L64 452Q77 436 82 462L80 518L104 521L143 444Q161 427 164 450L135 527L156 532L184 480Q205 466 197 502L187 532L157 575L155 620H76L78 550L16 492Z M363 502L393 512L418 533L427 501L456 553L438 578Z',
-  BowRogue:'M113 192L148 202L203 175L237 153L261 114L293 118L327 131L337 183L328 250L299 307L266 343L264 380L281 406L260 418L161 334L166 231L132 237Z M185 202Q207 190 235 211Q208 222 185 202Z M280 216Q304 195 327 205Q309 224 280 216Z',
+  Ranger:'M113 192L148 202L203 175L237 153L261 114L293 118L327 131L337 183L328 250L299 307L266 343L264 380L281 406L260 418L161 334L166 231L132 237Z M185 202Q207 190 235 211Q208 222 185 202Z M280 216Q304 195 327 205Q309 224 280 216Z',
   Cleric:'M198 228Q200 184 284 184Q394 184 394 227L388 290L354 363Q303 444 245 362L211 301Z M218 245Q243 236 265 255Q237 266 218 245Z M322 253Q343 227 375 237Q355 260 322 253Z'
 };
 function preparePortraits(roll){
@@ -5690,7 +5789,7 @@ function preparePortraits(roll){
     }else{
       c.globalCompositeOperation='multiply';c.fillStyle=tone.tint
     }
-    c.fill(new Path2D(portraitSkin[job.ranged==='arrow'?'BowRogue':job.name]),'evenodd');
+    c.fill(new Path2D(portraitSkin[job.name]),'evenodd');
     return {image,skin:tone.skin}
   })
 }

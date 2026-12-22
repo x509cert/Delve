@@ -1,0 +1,110 @@
+# DELVE
+
+DELVE is a self-playing, isometric dungeon crawler built with Three.js. Download [Delve.html](Delve.html) and open it in a modern browser with WebGL 2. The game, graphics, and sound are in that one file. No installation, server, or internet connection is needed.
+
+Leave the opening screen alone to watch a random hero descend, or click a portrait to choose one. **Click for sound** enables audio.
+
+## How a run works
+
+The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends.
+
+- The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP. At 60% health or below, the hero looks for a chance to drink. Taking a hit can interrupt the drink.
+- Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter torch or orb, or more maximum health. Upgrades last for the run.
+- Winning a thief duel earns an item. Losing costs 20% of your gold, rounded up. The first combatant to reach 1 HP yields.
+- The parchment shows recent combat and loot. The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
+- On death, the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
+
+## Controls
+
+Your first input takes control. For a single action like casting a spell, press the key or tap the card again. After **7 seconds** without input, the hero resumes playing from the same spot.
+
+| Action | Control |
+| --- | --- |
+| Move | WASD, arrow keys, left stick, D-pad, or drag |
+| Attack | Space, gamepad A or X, or tap the dungeon |
+| Roll or sidestep | Shift or gamepad B |
+| Cast a spell | Press its letter key or tap its spell card |
+| Thief duel | Space to strike on your turn, Shift to parry on theirs |
+| Choose a weapon imbue at the shop | 1 for poison, 2 for cold, 3 for fire, or tap the option |
+
+## Classes and starting attributes
+
+HP is health. MP is mana. Dexterity (DEX) helps the hero evade arrows and traps. The dodge column shows the starting chance to evade either automatically, before upgrades and without an active roll or spell.
+
+| Class | HP | MP | MP/sec | DEX | Auto dodge | Armor | Starting attack damage |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Rogue | 10 | 100 | 5 | 12 | 60% | Mail | Sword 2 |
+| Warrior | 16 | 0 | 0 | 6 | 20% | Plate | Greatsword 4 |
+| Mage | 6 | 150 | 15 | 9 | 45% | None | Magic Missile 3, dagger 1 |
+| Ranger | 10 | 100 | 5 | 12 | 60% | Mail | Bow 3, dagger 1 |
+| Cleric | 10 | 100 | 5 | 12 | 60% | Chain mail | Mace 2 |
+
+All heroes can dodge and chain three melee strikes. The third strike hits harder and breaks through a skeleton's guard. Melee and bow attacks start with a 16% chance to deal double damage.
+
+### Rogue
+
+Fights with a sword and magic. **Only the Rogue can detect or lay traps.** Lay Trap covers a wide arc in front of the Rogue, buying time to retreat. The Rogue can imbue the sword with poison, cold, or fire.
+
+| Key | Skill | MP | Effect |
+| --- | --- | ---: | --- |
+| Q | Fireball | 30 | Explodes on impact, damaging nearby enemies and setting them on fire. |
+| E | Ice Storm | 60 | Hits an area five times and slows enemies caught inside. |
+| R | Detect Traps | 90 | Reveals and automatically avoids traps for 120 seconds or until the next depth. |
+| F | Shield | 45 | Halves direct damage and knockback for 15 seconds. Does not protect against traps or damage over time. |
+| T | Lay Trap | 25 | Scatters caltrops that halve enemy movement speed and deal 1 damage per second. Starts at 4 seconds and lasts longer deeper down. |
+
+### Warrior
+
+Has the most health and the strongest melee attack. The greatsword's third hit adds 2 damage instead of 1. The Warrior uses no mana and has no spells.
+
+Plate blocks 1 damage per hit except poison. Its weight subtracts 2 from DEX for arrow and trap checks and makes rolls and sidesteps take **50% longer to recharge**. The Enchanter improves the Warrior's dexterity instead of mana.
+
+### Mage
+
+Has the lowest health but the largest mana pool and fastest mana recovery. The Mage's normal ranged attack casts Magic Missile and costs mana. At close range the Mage switches to a dagger.
+
+| Key | Spell | MP | Effect |
+| --- | --- | ---: | --- |
+| Q | Fireball | 30 | Explodes and burns enemies around the impact. |
+| E | Ice Storm | 60 | Hits an area five times and slows enemies inside. |
+| F | Shield | 45 | Halves direct damage and knockback for 15 seconds. |
+| M | Magic Missile | 5 | Fires a homing shot that starts at 3 damage. |
+| Z | Chain Bolt | 45 | Jumps between up to four enemies for 3 damage each. |
+| X | Frost Nova | 35 | Deals 2 damage to nearby enemies, pushes them back, and slows them for 2.7 seconds. |
+| C | Life Drain | 50 | Deals 4 damage to one enemy and restores up to 2 HP to the Mage. |
+| B | Smart Bomb | 140 | Locks onto enemies on screen and deals 12 damage to each. Has a 30-second cooldown. |
+
+### Ranger
+
+Fights from a distance with a bow and draws a dagger when enemies get close. Arrows cost no mana. The Ranger can buy Poison Arrows or choose a poison, cold, or fire weapon imbue. The Ranger has **no trap skills**.
+
+| Key | Spell | MP | Effect |
+| --- | --- | ---: | --- |
+| H | Heal | 45 | Restores up to 4 HP to the Ranger. |
+
+### Cleric
+
+Carries a mace and a glowing orb. **Turn Undead** automatically destroys nearby undead in sight, including skeletons, zombies, ghosts, and necromancers. It costs no mana. The Cleric's Heal is stronger than the Ranger's.
+
+| Key | Spell | MP | Effect |
+| --- | --- | ---: | --- |
+| Q | Holy Bolt | 20 | Homes in on a target. Destroys undead outright or deals 4 starting damage to other enemies. |
+| E | Fire Sentinel | 40 | Pursues a target, explodes, and burns enemies in the blast. |
+| H | Heal | 75 | Restores up to 6 HP to the Cleric. |
+
+## Magic and loot
+
+Spell cards show the current mana cost, time left on an active effect, or time until a spell is ready again. The tables above show starting costs. For example, **Heal costs 5 less mana per cast** means the Ranger pays 40 instead of 45, or the Cleric pays 70 instead of 75. It does not change how much health Heal restores. The Enchanter can instead increase mana recovery by 2 per second.
+
+Fire burns for 1 damage every 2 seconds. Poison deals 1-2 damage every second. Both effects last longer at greater depths. Hounds are immune to fire and take double ice damage. Ghosts are immune to cold.
+
+Ordinary chests have a **10% chance** to grant a scroll. Scrolls activate automatically and do not duplicate an effect you already have.
+
+| Scroll | Effect |
+| --- | --- |
+| Invisibility | Monsters lose sight of you for 20 seconds. |
+| Healing | Restores all health once when you reach 1 HP, even if the hit would have killed you. |
+| Resilience | Reduces incoming damage by 1 for the rest of the run. |
+| Bulwark | Surrounds you with a circle that pushes nearby enemies away for 20 seconds. |
+
+The **Ferryman** revives you once at half health. A **Treasure Vault** pass opens a guarded room on the current floor. Defeat its guardian and open the chest for a **Sunblade** (+2 melee and bow damage) or **Ruby Charm** (+4 maximum HP and 4 HP restored immediately).
