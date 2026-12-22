@@ -1124,7 +1124,7 @@ const ailments={
 };
 function logEvent(message,color=cream){
   events.push({message,color,at:age});
-  if(events.length>10)events.shift()
+  if(events.length>20)events.shift()
 }
 function note(s,color='#ffce78'){
   notice=s;noticeColor=color;noticeTime=2.05;logEvent(s,color)
@@ -3881,7 +3881,7 @@ function drawVitals(){
 }
 function drawLog(x,y){
   if(!events.length)return;
-  let portrait=W<700&&H>W,rows=portrait?3:H<640?4:5;
+  let portrait=W<700&&H>W,rows=portrait?6:H<640?8:10;
   let s=clamp(Math.round(H/440),2,4),w=164*s,scale=Math.min(1,W*(portrait?.72:.31)/w);
   y+=(portrait?36:24)*px;
   if(age-hero.potionAt<potionTime){
@@ -3902,7 +3902,7 @@ function drawLog(x,y){
     if(row>=rows)break;
     if(row<=-1)continue;
     let {message,color,at}=events[i],top=Math.round(row*11*s);
-    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.09*Math.max(0,row));
+    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.045*Math.max(0,row));
     rect(0,top,w,11*s,band);rect(0,top+s,s,9*s,color);
     ctx.save();ctx.translate(4*s,top+2*s);
     ctx.scale(Math.min(1,(w-6*s)/(message.length*6*s)),1);
