@@ -196,13 +196,17 @@ const post=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{src:
     gl_FragColor=vec4(floor(c*60.+.5+.68*bayer)/60.,1.);
   }`});
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),post));
-function resize(){
-  W=innerWidth||1;H=innerHeight||1;px=clamp(Math.round(Math.min(H/295,W/308)),W>=360&&H>=450?2:1,5);
-  hud.width=W;hud.height=H;
-  const scale=Math.min(W<700?.75:.625,1280/W,810/H);
+let shopResolution=false;
+function sizeWorld(){
+  shopResolution=phase==='shop';
+  const scale=shopResolution?Math.min(devicePixelRatio,1.5,1920/W,1200/H):Math.min(W<700?.75:.625,1280/W,810/H);
   target.setSize(Math.ceil(W*scale),Math.ceil(H*scale));post.uniforms.res.value.set(target.width,target.height);
   // Run the depth-aware post pass once per scene pixel. CSS scales only the world canvas.
   renderer.setSize(target.width,target.height,false);
+}
+function resize(){
+  W=innerWidth||1;H=innerHeight||1;px=clamp(Math.round(Math.min(H/295,W/308)),W>=360&&H>=450?2:1,5);
+  hud.width=W;hud.height=H;sizeWorld();
   span=clamp(19.8*H/W,13.65,18);
   camera.top=span/2;camera.bottom=-span/2;camera.right=span*W/H/2;camera.left=-camera.right;camera.updateProjectionMatrix();
 }
@@ -1110,7 +1114,8 @@ function buildArea(a){
     }
   }else{
     stairs=pt(x+5.4*sign,z-3.51);
-    shrine={...pt(x+2.04*sign,z-3.78),area:id,bought:false,name:pick(shopNames),vendor:depth%2?'male':'female',arrival:null,stock:shopStock()};
+    shrine={...pt(x+2.04*sign,z-3.78),area:id,bought:false,name:pick(shopNames),vendor:depth%2?'male':'female',arrival:null,
+      stock:shopStock(),imbues:hero.job.name==='Rogue'&&!hero.mods.imbue?imbuements:[]};
     marketStall();
     B.pose(x,0,z);
     for(let i=0;i<9;i++)box(sign*5.4,-.17-i*.169,-2.71-i*.445,3.6,.323,.465,tint(theme.trim,1-i*.068));
@@ -1159,6 +1164,7 @@ function revealRoom(id){
   for(let passage of room.links)areas[passage].revealed=true
 }
 function makeLevel(){
+  clearVaultPass();
   chips=[];actors=[];effects=[];drops=[];stains=[];magic=[];bolts=[];hitLabels=[];boss=tombstone=null;key=false;depthTime=0;
   theme=profiles[(depth-1)%profiles.length];levelSeed=(runSeed^Math.imul(depth,0x9e3779b9))>>>0;art=rng(levelSeed);
   pressure=1-Math.exp(-(depth-1)/8);
@@ -1454,17 +1460,17 @@ const spellBook={
   heal:{name:'HEAL',key:'H',pad:4,cost:45,color:'#8effae'}
 };
 const classes=[
-  {name:'Rogue',label:'Sword Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',
+  {name:'Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',
     skills:['fireball','iceStorm','detectTraps','shield','layTrap']},
   {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',cloak:0x933928,weapon:'Greatsword',skills:[]},
   {name:'Mage',female:true,hp:6,dex:9,mana:150,regen:15,damage:1,armor:0,gear:'None',cloak:0x65519f,weapon:'Dagger',ranged:'magicMissile',daggerRange:1.27,
     skills:['fireball','iceStorm','shield','magicMissile','chainBolt','frostNova','lifeDrain','smartBomb']},
-  {name:'Rogue',label:'Bow Rogue',female:true,hp:10,dex:12,mana:100,regen:5,damage:1,armor:0,gear:'Mail',cloak:0x396f47,weapon:'Bow',
+  {name:'Rogue',female:true,hp:10,dex:12,mana:100,regen:5,damage:1,armor:0,gear:'Mail',cloak:0x396f47,weapon:'Bow',
     ranged:'arrow',daggerRange:1.93,skills:['detectTraps','heal','layTrap']},
   {name:'Cleric',female:true,hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Chain Mail',cloak:0xffffff,weapon:'Mace',
     turnsUndead:true,skills:['holyBolt','fireSentinel','heal'],costs:{heal:75},healPower:6}
 ];
-const potionChance={monster:.025,chest:.65,barrel:.025,crate:.025};
+const potionCap=4,potionChance={monster:.025,chest:.65,barrel:.025,crate:.025};
 let castPortraits,chooser=null;
 const barrelRadius=2.45,potionTime=1.55,sipDuration=1.08;
 function restart(selection){
@@ -1474,7 +1480,7 @@ function restart(selection){
   castPortraits=preparePortraits(roll);
   u.lightColor.value.set(1,job.turnsUndead?.68:.53,job.turnsUndead?.22:.194);
   hero=Object.assign(unit('hero',0,0,.38,job.hp),{job,skin:castPortraits[index].skin,pots:1,sword:0,torch:0,combo:0,chain:0,rollCd:0,drink:0,step:0,
-    mana:job.mana,maxMana:job.mana,manaRegen:job.regen,shieldUntil:0,bombReadyAt:0,mods:{},purchases:[],weaponDamage:0,weaponCrit:0,
+    mana:job.mana,maxMana:job.mana,manaRegen:job.regen,shieldUntil:0,bombReadyAt:0,mods:{},scrolls:{},purchases:[],weaponDamage:0,weaponCrit:0,
     spellCost:{...Object.fromEntries(job.skills.map(k=>[k,spellBook[k].cost])),...job.costs},
     casts:Object.fromEntries(job.skills.map(k=>[k,0])),lastSpell:null,dexterity:job.dex,crits:0,critChance:.16,ferry:'none'});
   makeLevel();phase='intro';goal='Choose class';spellButtons.length=0;
@@ -1624,7 +1630,7 @@ function turnUndead(o){
 }
 function die(o){
   let ghost=o.kind==='ghost',bones=isSkeleton(o)||o.kind==='necromancer';
-  if(o.elite){note('VAULT CLEARED');fx('key')}
+  if(o.elite){clearVaultPass();note('VAULT CLEARED');fx('key')}
   if(smallSkeleton(o)){
     let caster=actors.find(n=>n.graves&&n.hp&&n.area===o.area);
     if(caster){caster.graves.push(pt(o.x,o.z));caster.alert=true}
@@ -1659,15 +1665,15 @@ function hurt(o,dmg,a,force=3,source='',trapKind){
     }
   }
   dmg=Math.max(1,Math.round(dmg));
-  if(player&&o.job.armor&&source!=='poison'){
-    dmg-=o.job.armor;
-    if(!dmg){burst(o.x,1,o.z,5,steel,.46);fx('clang');return false}
+  if(player){
+    dmg-=(source==='poison'?0:o.job.armor)+Number(!!o.scrolls.resilience);
+    if(dmg<=0){burst(o.x,1,o.z,5,steel,.46);fx('clang');return false}
   }
   if(ice&&o.kind==='hound')dmg*=2;
   if(o.kind==='brute'||!player&&bestiary[o.kind].heavy)force*=.53;
   if(o.kind==='golem')force*=.19;
   if(o===hunter)force*=.27;
-  if(phase==='duel')dmg=Math.min(dmg,o.hp-1);
+  if(phase==='duel'||player&&o.scrolls.healing)dmg=Math.min(dmg,o.hp-1);
   if(trapKind&&player)dmg=Math.min(dmg,o.hp);
   o.hp=Math.max(0,o.hp-dmg);o.flash=.095;
   if(o===boss&&o.hp>0&&o.hp<=o.max/2&&!o.enraged){
@@ -1693,6 +1699,7 @@ function hurt(o,dmg,a,force=3,source='',trapKind){
     burst(o.x,o.r*1.8,o.z,ice?5:crit?17:10,rot?0xb7d958:crit?0xffdf71:ice||o.kind==='ghost'?0xa0def7:0xffc261);
     if(!player)progress()
   }
+  if(player&&phase!=='duel')checkHealingScroll();
   if(!o.hp){
     o.burn=o.rot=o.bleed=o.poison=null;o.chill=0;
     if(player){
@@ -1924,14 +1931,17 @@ function bladeDamage(h){
   return h.job.damage+Math.floor((h.sword+Number(finisher))/2)+(finisher?h.job.name==='Warrior'?2:1:0)
 }
 function weaponHit(o,damage,a,force,source){
-  let h=hero,mods=h.mods,chance=source==='arrow'||source==='sword'?h.critChance:h.weaponCrit;
+  let h=hero,mods=h.mods,weapon=source==='arrow'||source==='sword',chance=weapon?h.critChance:h.weaponCrit;
+  let element=weapon&&mods.imbue?.element;
+  if(element==='cold'&&o.kind==='ghost'||element==='fire'&&o.kind==='hound')element=null;
   let crit=chance>0&&rand()<chance;
   if(crit)h.crits++;
   damage+=h.weaponDamage+(mods.undead&&isUndead(o)?1:0);
+  if(element)damage+=element==='cold'&&o.kind==='hound'?2:1;
   if(!hurt(o,damage*(crit?2:1),a,force,crit?'crit':source)||!o.hp)return;
-  if(mods.venom&&source==='arrow')applyPoison(o);
-  if(mods.frost&&o.kind!=='ghost'&&rand()<.25)afflict(o,'chill',2);
-  if(mods.ember&&o.kind!=='hound'&&rand()<.25)afflict(o,'burn',2)
+  if(element==='poison'||mods.venom&&source==='arrow')applyPoison(o);
+  if(element==='cold'||mods.frost&&o.kind!=='ghost'&&rand()<.25)afflict(o,'chill',2);
+  if(element==='fire'||mods.ember&&o.kind!=='hound'&&rand()<.25)afflict(o,'burn',2)
 }
 function slash(){
   let h=hero,arc=h.combo===3?2.34:1.52;
@@ -2209,8 +2219,13 @@ function enemy(o,dt){
   if(o.slow)o.slow=Math.max(0,o.slow-dt);
   if(o.chill>0){o.chill=Math.max(0,o.chill-dt);dt*=isMajorFoe(o)?.69:.43}
   timers(o,dt);
+  if(h.scrolls.invisibility)loseSight(o);
   if(o.hp<=0||d>15)return;
-  let area=areaAt(h.x,h.z)?.id,can=area===o.area||d<(spec.attack==='arrow'?spec.reach:6)&&clear(o,h,.13);
+  if(h.scrolls.bulwark&&d<bulwarkRadius+o.r&&clear(h,o)){
+    let a=toward(h,o),step=Math.min(bulwarkRadius+o.r-d,dt*10);
+    displace(o,sin(a)*step,cos(a)*step);o.dash=0;d=dist(o,h)
+  }
+  let area=areaAt(h.x,h.z)?.id,can=!h.scrolls.invisibility&&(area===o.area||d<(spec.attack==='arrow'?spec.reach:6)&&clear(o,h,.13));
   if(can&&!o.alert&&isZombie(o))fx('groan');
   if(can)o.alert=true;
   if(!o.alert){
@@ -2396,8 +2411,14 @@ const offers=[
   {name:'ARCANE RING',icon:'ring',mod:'arcane',price:100,detail:['+3 MANA','PER SECOND'],
     note:'REGAIN 3 EXTRA MANA EVERY SECOND'}
 ];
+const imbuements=[
+  {element:'poison',icon:'venom',rune:'venom',color:0x98ed54},
+  {element:'cold',icon:'frostNova',rune:'frost',color:0x80dcff},
+  {element:'fire',icon:'fireball',rune:'ember',color:0xff873d}
+].map(o=>({...o,mod:'imbue',price:120,name:o.element.toUpperCase()+' IMBUE'}));
 const selectionTime=1.6,arrivalTime=.92,saveMessage='I will save gold until next time!';
 function availableOffer(o){
+  if(o.element&&hero.job.name!=='Rogue'||o.mod&&hero.mods.imbue?.rune===o.mod)return false;
   return !hero.mods[o.mod]&&(o.mod!=='venom'||hero.job.ranged==='arrow')&&
     (o.mod!=='arcane'||hero.maxMana)&&(o.mod!=='undead'||!hero.job.turnsUndead)
 }
@@ -2410,6 +2431,9 @@ function enchantSpell(h){
 function offerNote(o){
   if(o.note)return o.note;
   let extra=extraTicks();
+  if(o.element==='poison')return `+1 DMG AND 1-2 POISON/S FOR ${3+extra}-${4+extra}S`;
+  if(o.element==='cold')return '+1 COLD DMG AND SLOW FOR 2S';
+  if(o.element==='fire')return `+1 FIRE DMG AND ${2+extra} BURN OVER ${4+2*extra}S`;
   if(o.mod==='venom')return `ARROWS: 1-2 POISON DMG/S FOR ${3+extra}-${4+extra}S`;
   if(o.mod==='ember')return `25% ON HIT: BURN FOR ${2+extra} DMG OVER ${4+2*extra}S`;
   if(o.bonus)return '+'+o.bonus+' WEAPON DAMAGE'+(o.crit?' AND +'+o.crit+'% CRIT':' ON EVERY HIT');
@@ -2421,6 +2445,7 @@ function offerNote(o){
 }
 function offerDetail(o){
   if(hero.mods[o.mod])return ['EQUIPPED','THIS RUN'];
+  if(o.icon==='flask'&&hero.pots>=potionCap)return ['POTIONS FULL','LIMIT '+potionCap];
   if(o.mod==='venom')return ['1-2 DMG/SEC',`FOR ${3+extraTicks()}-${4+extraTicks()} SEC`];
   if(o.mod==='ember')return ['25% BURN',`${2+extraTicks()} FIRE DMG`];
   if(o.bonus)return ['+'+o.bonus+' DAMAGE',o.crit?'+'+o.crit+'% CRIT':'ALL WEAPONS'];
@@ -2431,8 +2456,8 @@ function offerDetail(o){
   return hero.spellCost[enchantSpell(hero)]>10?['-5 SPELL COST','OR +2 MANA/S']:['+2 MANA','PER SECOND']
 }
 function canBuy(o){
-  return gold>=o.price&&!hero.mods[o.mod]&&(o.mod!=='venom'||hero.job.ranged==='arrow')&&
-    (o.icon!=='flask'||hero.pots<3)&&(o.icon!=='ferry'||hero.ferry!=='ready')&&
+  return gold>=o.price&&availableOffer(o)&&
+    (o.icon!=='flask'||hero.pots<potionCap)&&(o.icon!=='ferry'||hero.ferry!=='ready')&&
     (o.icon!=='crystal'||hero.maxMana>0||hero.dexterity<20)
 }
 function visitShop(){
@@ -2440,7 +2465,15 @@ function visitShop(){
 }
 function previewOffer(){
   if(phase!=='shop'||shrine.saved)return null;
-  return shrine.choice||shrine.stock[Math.floor((phaseTime+1e-6)/selectionTime)]
+  return shrine.choice||shrine.reserved||shrine.stock[Math.floor((phaseTime+1e-6)/selectionTime)]
+}
+function chooseImbue(index){
+  if(phase!=='shop'||!visitShop())return;
+  let o=shrine.imbues[index];
+  if(!o)return;
+  if(!canBuy(o)){shrine.shortUntil=age+1.3;return}
+  shrine.reserved=shrine.reserved===o?null:o;
+  fx('coin')
 }
 function shrineUpgrade(){
   let h=hero;shrine.bought=true;shrine.at=clock;
@@ -2451,7 +2484,7 @@ function shrineUpgrade(){
   ring(shrine,2.3,0xfeda8e,.89);burst(shrine.x,1.88,shrine.z,24,0xffc644,.84);fx('key')
 }
 function equipItem(o){
-  let h=hero;h.mods[o.mod]=true;
+  let h=hero;h.mods[o.mod]=o.element?o:true;
   if(o.bonus){h.weaponDamage+=o.bonus;h.weaponColor=o.crit?0xffcf63:0x88daff}
   if(o.crit){
     h.weaponCrit=(Math.round(h.weaponCrit*100)+o.crit)/100;
@@ -2460,10 +2493,18 @@ function equipItem(o){
   if(o.mod==='vigor'){h.max+=3;restoreHealth(3)}
   if(o.mod==='arcane')h.manaRegen+=3
 }
+function clearVaultPass(){
+  hero.purchases=hero.purchases.filter(p=>p.offer.icon!=='vault')
+}
+function recordItem(offer,reward){
+  let items=hero.purchases,previous=items.findIndex(p=>p.offer.name===offer.name&&p.reward===reward);
+  let entry=previous<0?{offer,reward,count:0}:items.splice(previous,1)[0];
+  entry.count++;items.unshift(entry);hero.purchaseAt=age
+}
 function buyOffer(){
-  let h=hero,options=shrine.stock.filter(canBuy),reward;
-  let upgrades=shrine.stock.filter(o=>o.mod&&o.price>gold);
-  let o=options.find(o=>o.name===h.savingFor);
+  let h=hero,stock=shrine.stock.concat(shrine.imbues),options=stock.filter(canBuy),reward;
+  let upgrades=stock.filter(o=>o.mod&&o.price>gold);
+  let o=options.includes(shrine.reserved)?shrine.reserved:options.find(o=>o.name===h.savingFor);
   if(!o&&h.savingFor)o=options.filter(o=>o.mod).sort((a,b)=>b.price-a.price)[0];
   if(!o&&options.length&&(h.savingFor||!upgrades.length||rand()>=.42))o=options[Math.floor(rand()*options.length)];
   if(!o){
@@ -2498,9 +2539,7 @@ function buyOffer(){
       h.ferry='ready';reward=offerNote(o);break
   }
   h.purchase={name:o.name,price:o.price,reward,depth};goal='Bought '+o.name;
-  let previous=h.purchases.findIndex(p=>p.offer===o&&p.reward===reward);
-  let entry=previous<0?{offer:o,reward,count:0}:h.purchases.splice(previous,1)[0];
-  entry.count++;h.purchases.unshift(entry);h.purchaseAt=age;
+  recordItem(o,reward);
   logEvent(o.name+'  -'+o.price+' GOLD',ochre);
   logEvent(reward,inks.g);
   shrineUpgrade();
@@ -2576,6 +2615,37 @@ function visitWell(dt){
     phase='play';phaseTime=0;requested={};resetBrain();goal=mode==='player'?'Player':'Explore'
   }
 }
+const bulwarkRadius=1.38,scrollChance=.1;
+const scrolls=[
+  {scroll:'invisibility',duration:20,note:'HIDDEN FROM MONSTERS',color:0x98dfff},
+  {scroll:'healing',note:'FULL HEAL AT 1 HP ONCE',color:0x84ef96},
+  {scroll:'resilience',note:'-1 INCOMING DAMAGE THIS RUN',color:0xffcc73},
+  {scroll:'bulwark',duration:20,note:'PUSHES ENEMIES BACK',color:0xffdc91}
+].map(o=>({...o,icon:'scroll',name:'SCROLL OF '+o.scroll.toUpperCase()}));
+function loseSight(o){
+  o.alert=false;o.wind=o.dash=o.block=0
+}
+function consumeScroll(kind){
+  delete hero.scrolls[kind];
+  hero.purchases=hero.purchases.filter(p=>p.offer.scroll!==kind)
+}
+function checkHealingScroll(){
+  if(!hero.scrolls.healing||hero.hp>1)return;
+  consumeScroll('healing');restoreHealth(hero.max);
+  note('HEALING SCROLL: FULL HP','#97ffb3');fx('heal')
+}
+function findScroll(c){
+  let pool=scrolls.filter(o=>!hero.scrolls[o.scroll]);
+  if(!pool.length)return;
+  let o=pool[Math.floor(rand()*pool.length)];
+  c.scroll=o;c.scrollAt=age;c.result='scroll';
+  hero.scrolls[o.scroll]=o.duration?runTime+o.duration:true;
+  recordItem(o,o.note);
+  note(o.name,ochre);logEvent(o.note+(o.duration?' FOR '+o.duration+'S':''),inks.g);
+  burst(c.x,1.13,c.z,18,o.color,.76);ring(hero,1.4,o.color,.53);fx('key');
+  if(o.scroll==='invisibility')actors.forEach(loseSight);
+  if(o.scroll==='healing')checkHealingScroll()
+}
 function openChest(c){
   c.open=true;progress();fx('chest');
   if(c.vault){c.result='relic';claimRelic();return}
@@ -2596,6 +2666,7 @@ function openChest(c){
   spill(c,coins,rand()<potionChance.chest?'potion':null);
   logEvent('OPENED CHEST FOR '+coins+' GOLD',ochre);
   if(c.key){key=true;note('KEY FOUND');logEvent('UNLOCKS THE STAIR DOOR',ochre);fx('key')}
+  else if(roll>=1-scrollChance)findScroll(c)
 }
 function thiefAmbush(){
   let h=hero;
@@ -2630,18 +2701,19 @@ function settleDuel(){
       hero.max+=4;restoreHealth(4);
       d.item={name:'RUBY CHARM',icon:'crystal',note:'HEALS 4 HP NOW. +4 MAX HP THIS RUN'}
     }
+    recordItem(item??d.item,d.item.note);
     goal='Won '+d.item.name;logEvent('TOOK '+d.item.name,ochre);logEvent(d.item.note,inks.g);
     burst(hero.x,1.28,hero.z,19,0xffd35c,.68);fx('chest')
   }else{
     d.stolen=Math.ceil(gold*.2);gold-=d.stolen;goal='Robbed';
-    logEvent('THIEF STOLE '+d.stolen+' GOLD','#ff8661');fx('thief')
+    logEvent('THIEF STOLE '+d.stolen+' GOLD','#ff8661');fx('thief');checkHealingScroll()
   }
 }
 function duelStrike(){
   let d=duel,h=hero,mine=d.heroTurn,from=mine?h:d.foe,to=mine?d.foe:h,hp=to.hp;
   let parry=!mine&&(d.dodge||rand()<h.dexterity*.014);
   let crit=mine&&rand()<h.critChance;
-  let damage=mine?(Math.max(3,bladeDamage(h))+h.weaponDamage+Number(d.attack))*(crit?2:1):rand()<.5?2:3;
+  let damage=mine?(Math.max(3,bladeDamage(h))+h.weaponDamage+Number(!!h.mods.imbue)+Number(d.attack))*(crit?2:1):rand()<.5?2:3;
   if(parry){
     burst(h.x,1.1,h.z,12,0xffdc77);fx('clang');pause=.067
   }else hurt(to,damage,from.a,0,crit?'crit':'duel');
@@ -2690,14 +2762,13 @@ function updateDuel(dt){
 function loot(dt){
   for(let p of [...drops,...chips]){
     p.t+=dt;
-    if(p.solid===undefined&&p.t>.33&&dist(p,hero)<5.8&&clear(p,hero,.04)){
+    if(p.solid===undefined&&p.t>.33&&(p.kind!=='potion'||hero.pots<potionCap)&&dist(p,hero)<5.8&&clear(p,hero,.04)){
       let a=toward(p,hero),d=dist(p,hero);
       p.vx=sin(a)*9.5;p.vz=cos(a)*9.5;p.y=mix(p.y,.69,dt*8);
       if(d<.54){
         p.t=99;
         if(p.kind==='potion'){
-          if(hero.pots<3){hero.pots++;logEvent('FOUND POTION  HEALS 3 HP','#97ffb3')}
-          fx('potion')
+          hero.pots++;logEvent('FOUND POTION  HEALS 3 HP','#97ffb3');fx('potion')
         }
         else if(p.kind==='mana'){
           if(hero.mana<hero.maxMana)logEvent('RESTORED MANA',inks.i);
@@ -2725,9 +2796,13 @@ function loot(dt){
     }
     if(g.open){g.lift=Math.min(1,g.lift+dt*2.36);g.barrier.off=g.lift>.82}
   }
-  if(phase!=='play'||statueAmbush())return;
-  hunterAmbush();
-  if(thiefAmbush()||approachWell())return;
+  if(phase!=='play')return;
+  if(!hero.scrolls.invisibility){
+    if(statueAmbush())return;
+    hunterAmbush();
+    if(thiefAmbush())return
+  }
+  if(approachWell())return;
   let nearby=dist(shrine,hero)<2.9||dist(stairs,hero)<2.35;
   let ready=nearby&&areaAt(hero.x,hero.z)?.id===shrine.area&&(!boss||!boss.hp)&&
     !hero.burn&&!hero.rot&&!hero.bleed&&!hero.poison&&!hero.stun&&!bolts.length&&
@@ -2901,6 +2976,7 @@ function pilot(){
 }
 // CONTROLS
 let keys=new Set(),lastInput=-20,held=null,requested={},pad={},pressedButtons=0,touch=null,spellButtons=[];
+let imbueButtons=[],controllerPresent=false;
 const activeKeys=['KeyA','KeyD','KeyS','KeyW','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','ShiftLeft','ShiftRight','Space',
   ...Object.values(spellBook).map(s=>'Key'+s.key)];
 function requestSpell(kind){
@@ -2931,6 +3007,10 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(activeKeys.includes(e.code))e.preventDefault();
   if(phase==='dead'){if(!e.repeat)nextRun();return}
+  if(phase==='shop'&&/^Digit[123]$/.test(e.code)&&shrine.imbues.length){
+    if(!e.repeat)chooseImbue(Number(e.code.at(-1))-1);
+    return
+  }
   if(phase==='intro'&&e.repeat)return;
   if(phase==='intro'&&chooser){
     if(e.code==='Enter'||e.code==='Space'){e.preventDefault();beginRun();return}
@@ -2961,6 +3041,10 @@ addEventListener('pointerdown',e=>{
     if(index>=0&&e.button===0)beginRun();
     return
   }
+  if(phase==='shop'&&e.target!==soundButton){
+    let i=imbueButtons.findIndex(b=>e.clientX>=b.x&&e.clientX<b.x+b.w&&e.clientY>=b.y&&e.clientY<b.y+b.h);
+    if(i>=0){chooseImbue(i);return}
+  }
   let ready=reclaim();if(e.target===soundButton)return;
   if(!ready)return;
   let button=spellButtons.find(b=>e.clientX>=b.x&&e.clientX<b.x+b.w&&e.clientY>=b.y&&e.clientY<b.y+b.h);
@@ -2982,6 +3066,7 @@ addEventListener('pointerup',release);addEventListener('pointercancel',()=>touch
 function poll(){
   let now=performance.now(),p;
   try{p=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+  controllerPresent=!!p;
   let previous=pressedButtons;
   pressedButtons=p?p.buttons.reduce((mask,b,i)=>b.pressed?mask|1<<i:mask,0):0;
   if(phase==='dead'){
@@ -2991,6 +3076,10 @@ function poll(){
   if(pad.waitRelease){
     if(pressedButtons)return;
     pad={}
+  }
+  if(phase==='shop'&&shrine.imbues.length&&p){
+    let index=[2,3,1].findIndex(i=>pressedButtons&~previous&(1<<i));
+    if(index>=0){chooseImbue(index);pad={waitRelease:true};return}
   }
   if(p){
     let x=p.axes[0]||0,y=p.axes[1]||0,attack=p.buttons[0]?.pressed||p.buttons[2]?.pressed,dodge=p.buttons[1]?.pressed;
@@ -3041,9 +3130,10 @@ function playerCommand(){
 function state(){
   let h=hero;
   let props=kind=>breakables.filter(b=>b.kind===kind).map(({x,z,broken,result})=>({x,z,broken,result}));
-  return {hero:{x:h.x,y:heroHeight(),z:h.z,running:phase==='play'&&!!h.running,health:h.hp,hp:h.hp,maxHealth:h.max,potions:h.pots,sword:h.sword,torch:h.torch,
-    class:h.job.name,loadout:h.job.label??h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
-    meleeDamage:h.job.damage+h.weaponDamage+Math.floor(h.sword/2),upgrades:Object.keys(h.mods),
+  return {hero:{x:h.x,y:heroHeight(),z:h.z,running:phase==='play'&&!!h.running,health:h.hp,hp:h.hp,maxHealth:h.max,potions:h.pots,maxPotions:potionCap,sword:h.sword,torch:h.torch,
+    class:h.job.name,loadout:h.job.name==='Rogue'?h.job.weapon:h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
+    scrolls:Object.fromEntries(Object.entries(h.scrolls).map(([k,v])=>[k,v===true?true:v-runTime])),
+    meleeDamage:h.job.damage+h.weaponDamage+Number(!!h.mods.imbue)+Math.floor(h.sword/2),upgrades:Object.keys(h.mods),imbue:h.mods.imbue?.element??null,
     light:h.job.turnsUndead?'Orb':'Torch',skills:[...h.job.skills],mana:h.mana,maxMana:h.maxMana,casts:{...h.casts},casting:h.cast?h.lastSpell:null,shield:spellTime('shield'),
     dexterity:h.dexterity,evading:h.evade>0||h.sidestep>0,slowed:h.slow>0||h.chill>0,chilled:h.chill>0,detectTraps:spellTime('detectTraps')>0,
     detectTrapsTime:spellTime('detectTraps'),smartBombCooldown:spellTime('smartBomb'),lastTrap:h.lastTrap&&{...h.lastTrap},
@@ -3057,6 +3147,7 @@ function state(){
     shop:{x:shrine.x,z:shrine.z,name:shrine.name,vendor:shrine.vendor,revealed:revealed(shrine),present:merchantPresent(),
       arriving:shrine.arrival!==null&&clock-shrine.arrival<arrivalTime,pondering:phase==='shop'&&visitShop(),
       saved:!!shrine.saved,savingFor:h.savingFor??null,stock:shrine.stock.map(o=>({name:o.name,price:o.price,note:offerNote(o)})),
+      imbues:shrine.imbues.map(o=>({element:o.element,price:o.price,note:offerNote(o)})),
       purchases:h.purchases.map(p=>({name:p.offer.name,count:p.count,effect:purchaseEffect(p)})),
       selection:previewOffer()?.name??null,choice:shrine.choice?.name??null,lastPurchase:h.purchase&&{...h.purchase}},
     vault:{paid:vault.paid,guardianHP:vault.guard.hp,relic:vault.relic??null},
@@ -3073,7 +3164,8 @@ function state(){
     traps:traps.map(t=>({kind:t.kind,x:t.x,z:t.z,visible:trapVisible(t),arming:t.elapsed<0,active:t.elapsed>=0&&t.elapsed<.9})),
     barrels:props('barrel'),crates:props('crate'),
     hits:hitLabels.map(({damage,crit,player,immune,rot,dodge,clear,trapKind})=>({damage,crit,player,immune,rot,dodge,clear,trapKind})),
-    chests:chests.map(c=>c.open),chestResults:chests.map(c=>c.result),doors:gates.map(g=>g.open),shrine:shrine.bought,sound:!!audio}
+    chests:chests.map(c=>c.open),chestResults:chests.map(c=>c.result),chestScrolls:chests.map(c=>c.scroll?.scroll??null),
+    doors:gates.map(g=>g.open),shrine:shrine.bought,sound:!!audio}
 }
 function act(name,args={}){
   if(name==='attract'||name==='resume')resumeDemo();
@@ -3114,6 +3206,7 @@ function update(dt){
   // Damage over time runs independently of hit pauses.
   if(phase!=='dead'){
     runTime+=dt;
+    for(let kind of ['invisibility','bulwark'])if(hero.scrolls[kind]<=runTime+1e-6)consumeScroll(kind);
     tickDamage(hero,'burn');tickDamage(hero,'rot');tickDamage(hero,'bleed');tickDamage(hero,'poison');
     if(phase==='play')for(let i=actors.length-1;i>=0;i--){
       let o=actors[i];
@@ -3596,12 +3689,12 @@ function drawHero(returnY=null){
     let [x,y,v]=hand,string=[x+.162*draw,y,v-.202-(h.draw>.25?.455*draw:0)];
     for(let d of [-1,1]){
       let mid=[x+d*.208,y+d*.503,v-.044],end=[x+d*.353,y+d*.816,v-.246];
-      rod(hand,mid,.058,wood,1);rod(mid,end,.05,h.weaponColor??hem,2,6,.021);rod(end,string,.014,ivory,3,4)
+      rod(hand,mid,.058,wood,1);rod(mid,end,.05,h.mods.imbue?.color??h.weaponColor??hem,2,6,.021);rod(end,string,.014,ivory,3,4)
     }
-    if(h.draw>.25)arrowShaft(string,0,1.23,h.mods.venom);
+    if(h.draw>.25)arrowShaft(string,0,1.23,true);
     if(h.draw){rod([.33,1.112+s,z],string,.098,hide,3);oval(...string,.105,.117,.116,mail,2,6)}
   }else if(!atWell&&!h.sip&&cleric)mace(hand,arc,pitch,1.04+Math.min(.16,h.sword*.03),h.weaponColor);
-  else if(!atWell&&!h.sip)sword(hand,arc,pitch,(warrior?1.34:h.job.ranged?.582:1.077)+Math.min(.197,h.sword*.035),h.weaponColor??(h.sword?0xffffe8:0xc9e2ee),h.sword>0);
+  else if(!atWell&&!h.sip)sword(hand,arc,pitch,(warrior?1.34:h.job.ranged?.582:1.077)+Math.min(.197,h.sword*.035),h.mods.imbue?.color??h.weaponColor??(h.sword?0xffffe8:0xc9e2ee),h.sword>0);
   let thrust=h.swing?sin(clamp(f*1.89)*PI):0,tx=.697+.055*t-.215*thrust,ty=1.338+s-.16*thrust+.035*sin(clock*5),tz=.259-.14*t+.56*thrust;
   if(h.draw){tx=.467;ty=1.296+s;tz=-.287}
   if(atWell){tx=.559;ty=1.175+s-.234*bend;tz=-.658+.443*bend}
@@ -3630,6 +3723,9 @@ function drawHero(returnY=null){
     let v=(torchPos[1]-y-.872)*tuck,d=end[2],shift=v*sin(turn)+d*(cos(turn)-1);
     torchPos[0]+=sin(a)*shift;torchPos[2]+=cos(a)*shift;
     torchPos[1]=Math.max(.156,y+.872+v*cos(turn)-d*sin(turn))
+  }
+  if(h.scrolls.invisibility&&phase==='play'){
+    for(let i=start+9;i<B.used;i+=10)if(B.data[i]!==4)B.data[i]=6
   }
   light.position.set(...torchPos)
 }
@@ -3700,10 +3796,11 @@ function zombie(o){
   box(-.061,y-.247,v+.171,.274,.096,.211,skin,3);
   clawArms(o,s,z,false)
 }
-function arrowShaft(base,a,len,venom=false){
+function arrowShaft(base,a,len,friendly=false){
   let p=(d,y=0)=>[base[0]+sin(a)*d,base[1]+y,base[2]+cos(a)*d];
+  let tip=friendly?hero.mods.imbue?.color??(hero.mods.venom?0x91ff4d:0xffedbe):0xffedbe;
   rod(base,p(len-.124),.028,0xf3bb69,4,5);
-  rod(p(len-.178),p(len),.082,venom?0x91ff4d:0xffedbe,4,5,.003);
+  rod(p(len-.178),p(len),.082,tip,4,5,.003);
   for(let d of [-1,1])rod(p(.012,d*.071),p(.237),.035,0xc54524,4,4,.012)
 }
 function bow(o,s,z,wind){
@@ -4150,55 +4247,106 @@ function merchantSmoke(){
     if(j%2===0)spot(x,y+.24,z+.14,.066,.088,0xffe88b,alpha)
   }
 }
+function elfHead(female,skin,hair){
+  let lightHair=female?0xd67a38:0xeee1c2,brow=female?0x632b22:0x584334;
+  let profile=[[-.296,.085,.179,.085],[-.212,.197,.127,.204],[-.058,.293,.083,.274],
+    [.132,.298,.074,.269],[.286,.253,.044,.245],[.342,.172,.02,.207]];
+  let rings=profile.map(([y,w,z,d])=>ellipse(0,y,z,w,d,16));
+  for(let i=1;i<rings.length;i++)ringFaces(rings[i-1],rings[i],i===1?0xc18765:skin,7);
+  cap(rings[0],skin,7,true);
+  oval(0,.043,-.116,.359,.389,.329,hair,3,14);
+  oval(0,.272,-.036,.331,.163,.318,hair,3,14);
+  let blink=clamp((abs((age+.61)%4.3-2.15)-.026)*16);
+  for(let d of [-1,1]){
+    let tip=[d*.652,.265,-.099],rim=[d*.359,.102,.058],lobe=[d*.315,-.107,.089];
+    quad([d*.231,.041,.013],rim,tip,lobe,skin,7);
+    quad([d*.285,.018,.109],[d*.351,.069,.092],[d*.565,.205,-.036],lobe,0xb05c49,7);
+    rod(rim,tip,.029,skin,7,6,.004);
+    rod(lobe,[d*.365,-.039,.089],.018,hem,2,6);
+    oval(d*.347,-.114,.102,.033,.034,.033,hem,2,8);
+    rod([d*.347,-.132,.102],[d*.345,-.221,.107],.029,0x54d5b1,4,6,.004);
+    let eye=(x,y,z=0)=>[d*x,.021+y,.363-.445*(x-.06)+z];
+    let inside=eye(.051,-.015),outer=eye(.219,.025),lid=eye(.131,.038*blink,.009);
+    if(blink>.2){
+      quad(inside,eye(.13,-.043*blink,.006),outer,lid,0xffe6c5,4);
+      oval(...eye(.13,0,.015),.035,.041*blink,.017,0x15332f,4,9);
+      oval(...eye(.128,-.008,.028),.022,.027*blink,.011,0x38ba9c,4,8);
+      oval(...eye(.129,.002,.037),.011,.021*blink,.008,0x131820,4,6);
+      oval(...eye(.118,.016,.046),.009,.01,.006,0xffffe7,4,5)
+    }
+    rod(inside,lid,.009,0x311d20,3,5,.014);
+    rod(lid,eye(.238,.039),.016,0x311d20,3,5,.004);
+    rod(eye(.051,.083),eye(.148,.119),.016,brow,3,6,.023);
+    rod(eye(.148,.119),eye(.239,.091),.023,brow,3,6,.004);
+    quad([0,.059,.354],[d*.046,-.077,.352],[0,-.082,.424],null,d<0?0xe5a37b:0xc8815b,7);
+    quad([d*.046,-.077,.352],[0,-.107,.361],[0,-.082,.424],null,0x98553d,7);
+    rod([0,-.162,.351],[d*.092,-.143,.322],.016,female?0x8e3836:0x663631,3,5,.004);
+    for(let j=0;j<4;j++){
+      let z=.284-.059*j;
+      rod([d*.026,.32+.02*j,z-.058],[d*.279,.186+.026*j,z-.085],.066,hair,3,7,.041);
+      rod([d*.027,.352+.02*j,z-.009],[d*.286,.211+.026*j,z-.066],.012,lightHair,3,5,.005)
+    }
+    rod([d*.261,.238,.162],[d*.269,-.117,.196],.078,hair,3,8,.014);
+    if(female){
+      for(let j=0;j<7;j++){
+        let x=d*(.276+.031*(j%2)),y=.117-j*.102,z=.126+j*.029;
+        oval(x,y,z,.081,.102,.087,j%2?hair:0x7e341e,3,8);
+        rod([x-d*.046,y+.037,z+.065],[x+d*.044,y-.049,z+.064],.018,lightHair,3,5,.006)
+      }
+      cyl(d*.286,-.517,.302,.078,.049,hem,2,8);
+      rod([d*.286,-.54,.302],[d*.275,-.676,.341],.066,hair,3,7,.006);
+      rod([0,.19,.331],[d*.277,.234,.151],.021,hem,2,7)
+    }else{
+      rod([d*.25,-.049,.155],[d*.077,-.362,.276],.088,hair,3,8,.068);
+      rod([d*.208,-.113,.251],[d*.041,-.423,.34],.043,lightHair,3,6,.011);
+      rod([d*.012,-.123,.383],[d*.174,-.183,.311],.043,lightHair,3,8,.013);
+      rod([d*.174,-.183,.311],[d*.219,-.153,.281],.016,lightHair,3,6,.004)
+    }
+  }
+  if(female){
+    oval(0,.199,.327,.059,.086,.04,hem,2,8);
+    oval(0,.2,.366,.036,.061,.026,0x4acfa6,4,7)
+  }else{
+    rod([0,-.247,.267],[0,-.524,.381],.142,hair,3,10,.012);
+    rod([0,-.224,.383],[0,-.465,.398],.048,lightHair,3,6,.003);
+    oval(0,.349,-.228,.157,.146,.146,hair,3,10);
+    cyl(0,.353,-.228,.161,.042,hem,2,10)
+  }
+}
 function drawMerchant(shop){
-  let female=shop.vendor==='female',skin=0xe5ad7c,hair=female?0x9c4325:0xb9b6a3,coat=female?0x623d69:0x285950;
+  let female=shop.vendor==='female',skin=0xe0a077,hair=female?0x9c4325:0xb9b6a3,coat=female?0x623d69:0x285950;
   let trading=phase==='shop',offer=trading&&shop.choice?sin(PI*clamp((phaseTime-shop.ponderTime)/1.86)):0;
   let near=dist(shop,hero)<4,wave=near&&visitShop()?.5+.5*sin(age*5):0;
   let s=.024*sin(age*3.4),y=1.788+s-.105*offer;
   let rise=-1.18*(1-clamp((clock-shop.arrival-.18)/.31))**2;
-  B.pose(shop.x,rise,shop.z-.871);
+  B.pose(shop.x,rise,shop.z-.765);
   cyl(0,.699,0,.449,1.278,coat,3,9,.313);
   cyl(0,.961,0,.37,.108,hide,3,9);
   cyl(0,1.329+s,0,.428,.212,coat,3,9,.254);
+  cyl(0,1.498+s,.043,.157,.239,skin,7,10);
   for(let d of [-1,1]){
-    rod([d*.246,1.453+s,.144],[0,1.186+s,.362],.035,hem,2);
+    quad([d*.238,1.493+s,.136],[d*.401,1.326+s,.123],[0,1.128+s,.389],[0,1.242+s,.365],tint(coat,.62),3);
+    rod([d*.246,1.483+s,.144],[0,1.186+s,.362],.024,hem,2);
+    oval(d*.327,1.346+s,.012,.174,.181,.187,coat,3,9);
     let lift=d<0?wave:offer,hand=[d*(.406+.136*lift),1.174+s+lift*(d<0?.66:.281),.557+lift*(d<0?-.266:.297)];
     let elbow=[d*.474,1.032+lift*.341,.148];
     rod([d*.299,1.364+s,0],elbow,.153,coat,3,7);
     rod(elbow,hand,.141,coat,3,7,.102);
-    oval(...hand,.101,.126,.093,skin,3,7);
+    let cuff=elbow.map((v,i)=>mix(v,hand[i],.74));
+    rod(cuff,cuff.map((v,i)=>mix(v,hand[i],.36)),.123,hem,2,9,.119);
+    oval(...hand,.094,.108,.081,skin,7,8);
+    oval(hand[0]-.077*d,hand[1]+.023,hand[2]+.047,.042,.063,.046,skin,7,6);
+    if(d<0)for(let j=-1;j<=1;j++)rod([hand[0]+j*.045,hand[1]+.036,hand[2]],
+      [hand[0]+j*.062,hand[1]+.11+.084*lift,hand[2]+.014],.03,skin,7,6,.024);
     if(d>0&&offer>.15)cyl(hand[0],hand[1]+.143,hand[2],.12,.047,hem,2,8)
   }
-  oval(0,1.233+s,.361,.076,.105,.045,0x63e8ce,4,6);
-  let look=near?clamp(toward({x:shop.x,z:shop.z-.87},hero),-.59,.59):.33+.19*sin(age*.93);
-  B.pose(shop.x,rise,shop.z-.871,look);
-  oval(0,y,-.091,.353,.405,.307,hair,3,9);
-  oval(0,y,.091,.298,.334,.269,skin,3,9);
-  for(let d of [-1,1]){
-    let ear=[d*.593,y+.241,-.066];
-    rod([d*.252,y,.042],ear,.116,skin,3,5,.004);
-    rod([d*.305,y,.124],[d*.521,y+.183,.014],.042,0xbb7356,3,4,.002);
-    oval(d*.345,y-.052,.103,.038,.061,.039,hem,2,6);
-    box(d*.114,y+.016,.342,.091,.058,.041,0x263533,3);
-    box(d*.105,y+.022,.366,.037,.034,.019,0x9df2c7,4);
-    rod([d*.059,y+.111,.343],[d*.188,y+.124,.29],.024,hair,3,4);
-    rod([d*.021,y+.279,.212],[d*.257,y+.149,.167],.094,hair,3,6,.063);
-    if(female){
-      for(let j=0;j<6;j++)oval(d*(.266+.034*(j%2)),y+.141-j*.118,.107+.032*j,.088,.132,.099,hair,3,6);
-      cyl(d*.303,y-.41,.258,.083,.061,hem,2,6)
-    }else{
-      rod([d*.231,y-.062,.19],[d*.064,y-.345,.28],.099,hair,3,6,.061);
-      rod([0,y-.109,.352],[d*.18,y-.147,.292],.048,ivory,3,6,.019)
-    }
-  }
-  if(female){
-    cyl(0,y+.216,0,.341,.046,hem,2,10);
-    oval(0,y+.194,.321,.059,.086,.047,0x7bffda,4,6);
-    box(0,y-.132,.323,.103,.031,.033,0x984538,3)
-  }else{
-    rod([0,y-.201,.243],[0,y-.493,.365],.169,hair,3,7,.017);
-    oval(0,y+.368,-.212,.155,.146,.146,hair,3,7)
-  }
+  oval(0,1.219+s,.371,.094,.121,.044,hem,2,8);
+  oval(0,1.221+s,.412,.061,.089,.031,0x63e8ce,4,7);
+  let head=pt(shop.x,shop.z-.636+.064*offer),start=B.used;
+  head.a=near?mix(clamp(toward(head,hero),-.59,.59),yaw,.58):.33+.19*sin(age*.93);
+  B.pose(head.x,y+rise,head.z,head.a,1.06);
+  elfHead(female,skin,hair);
+  rotation(start,head,y+rise,-.33+.033*sin(age*2.1)+.18*offer,1)
 }
 function drawGrave(){
   let {x,z}=tombstone,k=clamp((phaseTime-fallTime)*1.62);
@@ -4301,6 +4449,14 @@ function drawChest(c){
   if(mimic)mimicJaws(c,p,wind);
   else if(c.open)box(0,.729,0,1.218,.042,.693,0x291c1e);
   else{box(0,.639,.493,.232,.28,.071,hem,2);box(0,.643,.538,.059,.113,.036,0x332121);box(0,1.061,0,.117,.057,.107,0xffdf72,4)}
+  if(c.scroll&&age>c.scrollAt&&age-c.scrollAt<1.65){
+    let t=age-c.scrollAt;
+    B.pose(c.x,1.18+.94*ease(t/.54)+.07*sin(t*7),c.z,yaw+.28*sin(t*4),ease(t/.23)*ease((1.65-t)/.32));
+    box(0,0,0,.49,.64,.032,0xf3dc99,7);
+    for(let d of [-1,1])rod([-.29,d*.317,0],[.29,d*.317,0],.065,ivory,7,8);
+    for(let j=0;j<3;j++)box(0,.16-j*.073,.026,.32-j*.045,.022,.015,hide,3);
+    oval(0,-.129,.042,.095,.092,.047,c.scroll.color,4,8)
+  }
 }
 function drawGate(g){
   B.pose(g.x,0,g.z,g.angle);
@@ -4696,6 +4852,15 @@ function drawFX(){
   }
 }
 function drawBattleFX(h){
+  if(h.scrolls.bulwark){
+    let r=bulwarkRadius,k=clamp((h.scrolls.bulwark-runTime)*2);
+    arc(h.x,.095,h.z,0,r,.051*k,TAU,0xffd278);
+    for(let i=0;i<12;i++){
+      let a=TAU*i/12+age*.62,x=h.x+r*sin(a),z=h.z+r*cos(a);
+      arc(h.x,.17,h.z,a,r+.058,.028*k,.29,0xffedc2);
+      spot(x,.24,z,.085,.37,0xffbf53,k*(.6+.28*sin(age*6+i)))
+    }
+  }
   if(boss?.enraged&&boss.hp&&revealed(boss)){
     arc(boss.x,.091,boss.z,age*2,1.04,.059,TAU,0xed4426,.21);
     for(let i=0;i<12;i++){
@@ -4739,7 +4904,7 @@ function drawBattleFX(h){
   }
   for(let p of bolts){
     if(p.arrow){
-      arrowShaft([p.x-1.05*sin(p.a),1.13,p.z-1.05*cos(p.a)],p.a,1.05,p.friendly&&h.mods.venom);continue
+      arrowShaft([p.x-1.05*sin(p.a),1.13,p.z-1.05*cos(p.a)],p.a,1.05,p.friendly);continue
     }
     if(p.holy){
       let dx=sin(p.a),dz=cos(p.a);
@@ -4766,7 +4931,7 @@ function drawBattleFX(h){
       let a=h.a+s*(clamp((f-.145)*1.75)*3.22-1.58),l=1.53*k;
       let r=h.combo===3?2.034:1.793;
       for(let i=0;i<6;i++){
-        arc(h.x,.89+.151*k,h.z,a-s*l*(i+.5)/6,r,(6-i)*.023*k,l/6,i===0?0xfff7c4:i<3?0xffdb82:0xd58c41,0,s*.036)
+        arc(h.x,.89+.151*k,h.z,a-s*l*(i+.5)/6,r,(6-i)*.023*k,l/6,i===0?0xfff7c4:h.mods.imbue?.color??(i<3?0xffdb82:0xd58c41),0,s*.036)
       }
     }
   }
@@ -4875,6 +5040,7 @@ function lightScene(){
     let l=lamps[i],t=age*6.32+l.seed;
     if(l.d===Infinity){u.colors.value[i].set(0,0,0);u.lights.value[i].set(0,0,0,0);continue}
     let k=l.cold?1.049:1.442*l.size*(1+.063*sin(t)+.03*sin(3.74*t));
+    if(l.lantern&&phase==='shop')k*=.57;
     // A negative radius marks the barred, swinging lights for the surface shader.
     u.lights.value[i].set(l.x,l.y+.052*sin(t),l.z,l.anchor?-l.reach:l.reach);
     u.colors.value[i].fromArray(l.col).multiplyScalar(k)
@@ -4912,6 +5078,7 @@ function lightScene(){
     u.colors.value[slot--].set(1.4,.45,.08)
   }
   light.intensity=(tombstone?.92:1.74+Math.min(.57,h.torch*.117))+sin(age*13)*.066+cos(age*22)*.047;
+  if(phase==='shop')light.intensity*=.72;
   light.distance=8.55+Math.min(2.44,h.torch*.74);
   u.power.value=light.intensity;u.reach.value=light.distance;u.time.value=age;
 }
@@ -4966,6 +5133,7 @@ function drawEnemy(o){
   spot(o.x,.061,o.z,o.r*1.88,o.r*1.59,0x09070b,.812,true)
 }
 function render(dt){
+  if(shopResolution!==(phase==='shop'))sizeWorld();
   if(phase==='intro'){drawIntro();return}
   let a=areaAt(hero.x,hero.z),k=1-Math.exp(-dt*5.57);
   let shopZoom=phase==='shop'?ease(Math.min(phaseTime,shrine.shopTime-phaseTime)*1.33):0;
@@ -4975,7 +5143,7 @@ function render(dt){
   let returning=tombstone&&hero.ferry==='ready';
   let entryY=phase==='entry'?heroHeight():0;
   let zoom=tombstone?1+.68*(1-Math.exp(-phaseTime*1.42))*(hero.ferry==='ready'?clamp((reviveTime-phaseTime)*1.5):1):
-    1+.26*entryY+shopZoom*clamp(Math.min(span/9.25,span*W/H/4.8)-1,0,1.17)+wellZoom*clamp(span*W/H/4.51-1,0,1.88);
+    1+.26*entryY+shopZoom*clamp(Math.min(span/6.32,span*W/H/4.14)-1,0,1.86)+wellZoom*clamp(span*W/H/4.51-1,0,1.88);
   zoom+=sipping*clamp(span*W/H/4.1-1,0,1.64);
   if(duel){
     let ramp=ease(phaseTime/.85)*(duel.end?1-ease((phaseTime-duel.end-.41)/1.14):1);
@@ -4984,14 +5152,14 @@ function render(dt){
   if(zoom!==camera.zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   post.uniforms.viewHeight.value=span/zoom;
   if(tombstone)a=hero;
-  if(shopZoom)a=shrine;
+  if(shopZoom)a=pt(shrine.x,shrine.z-.32);
   if(wellZoom)a=well;
-  let pull=wellZoom?.52:shopZoom?.51:.154*(1-sipping);
+  let pull=wellZoom?.52:shopZoom?mix(.51,1,shopZoom):.154*(1-sipping);
   if(duel){a=duel.foe;pull=duel.end?.5*(1-ease((phaseTime-duel.end-.34)/.58)):.5}
   if(phase==='entry')focus.z=mix(focus.z,hero.z+.84,k);
   else if(a){focus.x=mix(focus.x,mix(hero.x,a.x,pull),k);focus.z=mix(focus.z,mix(hero.z,a.z,pull),k)}
   camera.position.copy(viewOffset);camera.position.x+=focus.x+shake*sin(age*134);
-  camera.position.z+=focus.z+shake*cos(age*181);camera.position.y+=.74+entryY+.29*wellZoom+shake*.54*sin(age*141);
+  camera.position.z+=focus.z+shake*cos(age*181);camera.position.y+=.74+entryY+.67*shopZoom+.29*wellZoom+shake*.54*sin(age*141);
   if(returning)camera.position.y+=.87*ease((phaseTime-spiritAt+.24)/1.32)*ease((reviveTime-phaseTime)/1.26);
   usedDots=0;people.reset();items.reset();glints.reset();B=people;B.faces=252;
   let grave=tombstone&&phaseTime>fallTime;
@@ -5083,6 +5251,7 @@ function text(str,x,y,s,col=cream,center=false,spacing=1){
   return w
 }
 const icons={
+  scroll:['.yyyyyyyyy','ywyyyyyywy','.wwwwwwwy.','.waaaawwy.','.waaawwwy.','.wwwwwwwy.','.wwwrrwwy.','.wwrhrrwy.','yyyyrryyy.','ywwwwwwyy.'],
   layTrap:['....w....','....w....','.w..g..w.','..w.g.w..','..ggggg..','...gag...','..g...g..','.w.....w.','w.......w'],
   venom:['.....gggg','......wgg','.....gw.g','....gw..g','...gw....','..gw...g.','.gw...ggg','gg.....g.','g........'],
   ring:['....iii....','...iwwgi...','...igggi...','..yyiiiyy..','.yw.....yy.','yw.......yy','yy.......yb','.yy.....yb.','..yyyyyyb..','...bbbbb...'],
@@ -5181,6 +5350,7 @@ function globe(x,y,r,value,max,mana){
   text(label,0,-3.5*unit,unit,cream,true);ctx.restore()
 }
 function purchaseEffect(p){
+  if(p.offer.scroll&&p.offer.duration)return p.reward+' '+Math.ceil(hero.scrolls[p.offer.scroll]-runTime-1e-6)+'S';
   return p.offer.mod?offerNote(p.offer):p.reward
 }
 function drawPurchases(){
@@ -5365,20 +5535,46 @@ function drawDuel(){
     ctx.globalAlpha=1
   }
 }
+function drawImbues(item,width,y,p,stack){
+  let cost=shrine.imbues[0].price,ready=gold>=cost||shrine.choice?.element;
+  let left=stack?4:119,cell=(width-left-4)/3;
+  text('IMBUE WEAPON',8*p,(y+2)*p,p,ochre);
+  icon('coin',84*p,(y+1)*p,p);
+  text(cost,95*p,(y+2)*p,p,ready?cream:'#ff9170');
+  text('+1 DMG ON HIT',(stack?125:8)*p,(y+(stack?2:13))*p,p,cream);
+  if(stack)y+=13;
+  let m=ctx.getTransform(),effects=['1-2 DMG/S','SLOW 2S','BURN '+(4+2*extraTicks())+'S'];
+  for(let [i,o] of shrine.imbues.entries()){
+    let active=item===o,accent='#'+o.color.toString(16),x=left+cell*i;
+    let key=controllerPresent?['X','Y','B'][i]:i+1;
+    imbueButtons.push({x:m.e+m.a*x*p,y:m.f+m.d*y*p,w:m.a*(cell-1)*p,h:m.d*23*p});
+    ctx.globalAlpha=active?1:ready&&visitShop()?.96:.57;
+    rect(x*p,y*p,(cell-1)*p,23*p,active?cream:accent);
+    rect((x+1)*p,(y+1)*p,(cell-3)*p,21*p,active?'#39422e':'#1e1920');
+    let center=(x+cell/2)*p;
+    icon(o.icon,center-31*p,(y+2)*p,p);
+    text(key+' '+o.element.toUpperCase(),center+5*p,(y+3)*p,p,accent,true);
+    text(effects[i],center,(y+13)*p,p,cream,true)
+  }
+  ctx.globalAlpha=1
+}
 function drawShop(foot){
   let bought=shrine.choice,item=previewOffer(),saved=shrine.saved;
+  imbueButtons.length=0;
   let q=labelPoint.set(hero.x,2.38,hero.z).project(camera),x=(q.x+1)*W/2,y=(1-q.y)*H/2;
   let s=clamp(px,2,4);
   for(let i=0;i<3;i++){
     let size=i+1;
-    if(bought||phaseTime*5>i)rect(x-(9+i*6)*s,y-(i*4+sin(age*6+i))*s,size*s,size*s,cream)
+    if(bought||phaseTime*5>i)rect(x+(i*3-3)*s,y-(i*4+sin(age*6+i))*s,size*s,size*s,cream)
   }
-  text(bought||saved?'!':'?',x-26*s,y-(26+sin(age*6))*s,2*s,bought?inks.g:ochre,true);
+  text(bought||saved?'!':'?',x+6*s,y-(26+sin(age*6))*s,2*s,bought?inks.g:ochre,true);
   let stack=W<700&&H>W,stock=shrine.stock,cols=stack?1:stock.length,cell=stack?208:96,row=stack?25:48;
-  let width=cols*cell+8,height=(stack?stock.length:1)*row+19;
-  let scale=Math.min((W-24)/width,H*.316/height,4);
-  if(scale>1&&scale%1<.25)scale=Math.floor(scale);
-  let p=Math.ceil(scale),bottom=foot+(audio?9:Math.max(24,H*.049));
+  let width=cols*cell+8,base=(stack?stock.length:1)*row+19,service=shrine.imbues.length>0;
+  let height=base+(service?(stack?39:26):0);
+  let bottom=foot+(audio?9:Math.max(24,H*.049));
+  let scale=Math.min((W-24)/width,H*(service?.36:.316)/height,Math.max(.5,(H*.47-bottom)/height),4);
+  if(scale>1.5&&scale%1<.25)scale=Math.floor(scale);
+  let p=Math.ceil(scale);
   let top=Math.min(H*.642,H-height*scale-bottom);
   ctx.save();ctx.translate(Math.round((W-width*scale)/2),Math.round(top));ctx.scale(scale/p,scale/p);
   rect(0,0,width*p,height*p,'#0e0b11f2');
@@ -5387,6 +5583,7 @@ function drawShop(foot){
     ornament(width*p/2,a,(width/2-3)*p,p)
   }
   let title=saved?saveMessage.toUpperCase():bought?hero.purchase.reward:item?offerNote(item):'PONDERING...';
+  if(visitShop()&&age<shrine.shortUntil)title='NEED '+(shrine.imbues[0].price-gold)+' MORE GOLD TO IMBUE';
   text(title,width*p/2,4*p,p,bought?inks.g:ochre,true);
   for(let [i,o] of stock.entries()){
     let active=o===item||saved&&o.name===hero.savingFor,accent=bought?inks.g:ochre,detail=offerDetail(o);
@@ -5404,6 +5601,10 @@ function drawShop(foot){
       text(o.name,cx,y+18*p,p,active?accent:cream,true);
       for(let j=0;j<2;j++)text(detail[j],cx,y+(28+j*9)*p,p,'#e2cfac',true)
     }
+  }
+  if(service){
+    drawImbues(item,width,base-2,p,stack);
+    if(visitShop())rect(0,height*p,width*p*(1-phaseTime/shrine.ponderTime),p,ochre)
   }
   ctx.restore()
 }
@@ -5530,7 +5731,7 @@ function drawIntro(){
       rect(cx-2,cy-2,5,5,border);rect(cx-1,cy-1,3,3,active?'#fff2bc':'#392123')
     }
     let space=h+y-base;
-    let title=(job.label??job.name).toUpperCase();
+    let title=job.name.toUpperCase();
     n=Math.max(1,Math.min(n,Math.floor((w-10)/(title.length*6-1))));
     text(title,center,base+space*.184-n*3.5,n,active?'#ffe2a6':cream,true,(title.length*7-2)*n>w-10?1:2);
     text(job.hp+' HP '+job.mana+' MP',center,base+space*.441-f*3.5,f,cream,true);
@@ -5550,7 +5751,7 @@ function drawIntro(){
   }
   ctx.globalAlpha=1;
   let y=top+rows*h+(rows-1)*gap,s=Math.max(1,Math.floor(Math.min((H-y)/14,W/161,3)));
-  let label=chooser?'MY HERO: '+(classes[lit].label??classes[lit].name).toUpperCase()+'   CLICK OR A TO CHOOSE':settled?(hero.job.label??hero.job.name).toUpperCase()+' DESCENDS':'DRAWING A HERO...';
+  let label=chooser?'MY HERO: '+classes[lit].name.toUpperCase()+'   CLICK OR A TO CHOOSE':settled?hero.job.name.toUpperCase()+' DESCENDS':'DRAWING A HERO...';
   s=Math.min(s,Math.max(1,Math.floor((W-8)/(label.length*7))));
   text(label,W/2,(H+y)/2-3.5*s,s,chooser||settled?'#ffdc89':cream,true,2);
   if(chooser)rect(0,H-3,W*clamp((chooser.until-age)/8),3,ochre);
@@ -5588,10 +5789,10 @@ function drawHud(){
   ctx.fillStyle=grad;ctx.fillRect(0,0,W,y+22*s);
   let foot=drawPurchases(),edge=phase==='shop'?0:drawVitals(foot);
   if(phase==='shop')spellButtons.length=0;
-  icon('flask',m,y,s);text(hero.pots,m+9*s,y+2*s,s,'#dfc8a0');
-  text((hero.job.label??hero.job.name).toUpperCase(),m,y+13*s,small,ochre);
-  if(key)icon('key',m+19*s,y+s,s);
-  if(hero.ferry==='ready')icon('ferry',m+(key?31:19)*s,y,s);
+  icon('flask',m,y,s);text(hero.pots+'/'+potionCap,m+9*s,y+2*s,s,'#dfc8a0');
+  text(hero.job.name.toUpperCase(),m,y+13*s,small,ochre);
+  if(key)icon('key',m+29*s,y+s,s);
+  if(hero.ferry==='ready')icon('ferry',m+(key?41:29)*s,y,s);
   let d='DEPTH '+String(depth).padStart(2,'0');
   let ds=W<340?1:s;
   text(d,mid,y+2*ds,ds,cream,true,2);
