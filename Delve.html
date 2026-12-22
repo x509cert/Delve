@@ -36,7 +36,7 @@ const yaw=.61, elev=.681, sx=sin(yaw), sz=cos(yaw), tilt=sin(elev);
 camera.position.set(40*sx,40*Math.tan(elev),40*sz);camera.lookAt(0,0,0);camera.layers.enable(1);
 const viewOffset=camera.position.clone(), viewDir=viewOffset.clone().normalize();
 let W,H,span,px,focus=pt(0,0),clock=0,age=0,shake=0,pause=0,depth=1,slain=0,gold=0,key=false,
-  hero,actors=[],areas=[],solids=[],gates=[],chests=[],breakables=[],traps=[],lamps=[],bolts=[],well,
+  hero,actors=[],areas=[],solids=[],gates=[],chests=[],breakables=[],traps=[],lamps=[],bolts=[],statues=[],well,
   drops=[],chips=[],stains=[],effects=[],magic=[],hitLabels=[],floorMeshes=[],stairs,shrine,vault,boss,tombstone=null,phase='play',phaseTime=0,
   mode='attract',goal='Hunt',notice='',noticeColor,noticeTime=0,runTime=0,serial=0,depthTime=0;
 const profiles=[
@@ -891,8 +891,10 @@ function buildArea(a){
   }
   B.finish();
   for(let p of a.columns){
-    if(p.statue)statue(x+p.x,z+p.z,p.statue);
-    else pillar(x+p.x,z+p.z,p.h)
+    if(p.statue){
+      statues.push({x:x+p.x,z:z+p.z,kind:p.statue,area:id});
+      statue(x+p.x,z+p.z,p.statue)
+    }else pillar(x+p.x,z+p.z,p.h)
   }
 }
 function propApproach(b){
@@ -912,7 +914,7 @@ function connected(){
     chests.every(c=>{
       let a=areas[c.area],turn=pt(c.x,a.z);
       return clear(a,turn,r)&&clear(turn,c.approach,r)
-    })&&breakables.every(b=>b.approach=propApproach(b))&&
+    })&&breakables.every(propApproach)&&
     clear(exit,mouth,r)&&clear(mouth,stairs,r)&&clear(exit,pt(shrine.x,shrine.z+1.23),r);
   for(let g of gates)g.barrier.off=false;
   return valid
@@ -929,7 +931,7 @@ function makeLevel(){
   theme=profiles[(depth-1)%4];levelSeed=(runSeed^Math.imul(depth,0x9e3779b9))>>>0;art=rng(levelSeed);
   do{
     for(let m of floorMeshes){scene.remove(m);m.geometry.dispose()}
-    floorMeshes=[];traps=[];breakables=[];chests=[];lamps=[];
+    floorMeshes=[];traps=[];breakables=[];chests=[];lamps=[];statues=[];
     do{areas=[];solids=[];gates=[]}while(!layout());
     for(let a of areas){
       a.revealed=false;
@@ -1059,6 +1061,39 @@ function spawn(kind,x,z,area){
   let o=unit(kind,x,z,r,Math.ceil(hp*(1+.077*(depth-1))));o.area=area;o.a=toward(o,hero);o.home=pt(x,z);o.cool=rand()*.66;
   if(kind==='warden')boss=o;
   actors.push(o);return o
+}
+function statueAmbush(){
+  for(let s of statues){
+    if(!s.checked){
+      if(!revealed(s)||dist(hero,s)>4.6||areaAt(hero.x,hero.z)?.id!==s.area)continue;
+      s.checked=true;
+      if(rand()>=.4)continue;
+      s.remaining=6+Math.floor(rand()*5);s.at=clock;s.angle=rand()*TAU;
+      logEvent('STATUE AMBUSH!','#ffbd87');fx('summon');
+      ring(s,1.84,0xb0ccea,.54);
+      for(let i=0;i<10;i++){
+        let a=s.angle+TAU*i/10;
+        effects.push({kind:'cloud',x:s.x+1.34*sin(a),z:s.z+1.34*cos(a),time:0,duration:1.18})
+      }
+    }
+    if(!s.remaining)continue;
+    if(clock-s.at<.48)return true;
+    // Try wider rings when the pedestal is crowded or against a wall.
+    for(let j=0;j<4&&s.remaining;j++){
+      let r=1.34+.82*j,n=10+6*j;
+      for(let i=0;i<n&&s.remaining;i++){
+        let a=s.angle+j*.41+TAU*i/n,x=s.x+r*sin(a),z=s.z+r*cos(a);
+        if(areaAt(x,z)?.id!==s.area||hypot(x-hero.x,z-hero.z)<1.48)continue;
+        let o=spawn(['rat','bat','spider'][Math.floor(rand()*3)],x,z,s.area);
+        if(!o)continue;
+        o.alert=true;o.cool+=.65;o.stun=.16;
+        if(j)effects.push({kind:'cloud',x,z,time:.28,duration:1.05});
+        s.remaining--
+      }
+    }
+    return true
+  }
+  return false
 }
 function seedMonsters(){
   let newcomers=shuffle(['spider','hound','cultist','golem']);
@@ -1945,12 +1980,15 @@ function revive(){
   ring(h,2.33,0x8fe8ff,1);burst(h.x,1.14,h.z,22,0xabedff);note('SECOND CHANCE');fx('detectTraps')
 }
 const sipAt=1.95,poisonTime=2;
+function needsWell(){
+  return !well.choice&&hero.hp<hero.max
+}
 function approachWell(){
   let h=hero;
-  if(well.choice||!revealed(well)||dist(h,well.approach)>(mode==='player'?.68:.24)||
+  if(!needsWell()||!revealed(well)||dist(h,well.approach)>(mode==='player'?.68:.24)||
     h.burn||h.rot||h.bleed||h.stun||h.evade||h.roll||h.sidestep||h.swing||h.draw||h.cast||bolts.length||
     actors.some(o=>o.area===well.area||o.alert&&dist(o,h)<12))return false;
-  well.choice=rand()<(h.hp<h.max?.8:.5)?'drink':'decline';
+  well.choice=rand()<.8?'drink':'decline';
   well.end=well.choice==='drink'?sipAt+poisonTime+.62:2.68;
   phase='well';phaseTime=noticeTime=h.gait=h.kx=h.kz=0;goal='Inspect well';
   return true
@@ -2043,7 +2081,7 @@ function loot(dt){
     }
     if(g.open){g.lift=Math.min(1,g.lift+dt*2.36);g.barrier.off=g.lift>.82}
   }
-  if(phase!=='play'||approachWell())return;
+  if(phase!=='play'||statueAmbush()||approachWell())return;
   let nearby=dist(shrine,hero)<2.9||dist(stairs,hero)<2.35;
   let ready=nearby&&areaAt(hero.x,hero.z)?.id===shrine.area&&(!boss||!boss.hp)&&
     !hero.burn&&!hero.rot&&!hero.bleed&&!hero.stun&&!bolts.length&&
@@ -2064,7 +2102,7 @@ function loot(dt){
 function explore(here){
   // Breadth first across rooms and passages; local steering handles the furniture.
   let pending=chests.filter(c=>!c.open&&(!c.vault||vault.paid));
-  if(!well.choice)pending.push(well);
+  if(needsWell())pending.push(well);
   let queue=[here],prev=new Map([[here,null]]),id;
   for(let i=0;i<queue.length;i++){
     id=queue[i];
@@ -2186,16 +2224,16 @@ function pilot(){
     if(target===boss&&d<2.4&&abs(delta(a,yaw))<.59)move=a+(delta(a,yaw)<0?1:-1)*1.71;
     return {move,aim:f?a:move,attack:f&&close}
   }
-  if(!b.prop||b.prop.broken||b.prop.area!==here){
-    b.prop=breakables.filter(p=>!p.broken&&p.area===here).sort((a,b)=>dist(h,a)-dist(h,b))[0]
-  }
-  if(b.prop){
-    let p=b.prop;goal='Break '+p.kind;
-    if(propInReach(h,p,2.02))return {aim:toward(h,p),attack:true,melee:true};
-    return {move:steer(h,p.approach)}
+  let room=areas[here];
+  if(free&&room.room&&!room.searchedProp){
+    let prop=breakables.find(p=>p.area===here&&propInReach(h,p,2.02));
+    if(prop){
+      room.searchedProp=true;goal='Break '+prop.kind;
+      return {aim:toward(h,prop),attack:true,melee:true}
+    }
   }
   let next=explore(here);
-  return next===h?{aim:toward(h,!well.choice&&here===well.area?well:shrine)}:{move:steer(h,next)}
+  return next===h?{aim:toward(h,needsWell()&&here===well.area?well:shrine)}:{move:steer(h,next)}
 }
 // CONTROLS
 let keys=new Set(),lastInput=-20,held=null,requested={},pad={},touch=null,spellButtons=[];
@@ -2297,7 +2335,7 @@ function state(){
     angle:h.a,rolling:h.roll>0,attacking:h.swing>0||h.draw>0||h.cast>0&&h.lastSpell==='magicMissile',combo:h.combo},depth,gold,slain,goal,aiGoal:goal,mode,phase,key,
     mana:h.mana,maxMana:h.maxMana,manaRegen:h.manaRegen,spellCost:{...h.spellCost},activeSpells:magic.map(({kind,x,z,age})=>({kind,x,z,age})),
     well:{x:well.x,z:well.z,area:well.area,revealed:revealed(well),choice:well.choice,result:well.result,change:well.change},
-    statues:areas.flatMap(a=>a.columns?.filter(p=>p.statue).map(p=>({x:a.x+p.x,z:a.z+p.z,kind:p.statue}))??[]),
+    statues:statues.map(({x,z,kind,at})=>({x,z,kind,triggered:at!=null})),
     shop:{x:shrine.x,z:shrine.z,name:shrine.name,vendor:shrine.vendor,revealed:revealed(shrine),present:merchantPresent(),
       arriving:shrine.arrival!==null&&clock-shrine.arrival<arrivalTime,pondering:phase==='shop'&&visitShop(),
       saved:!!shrine.saved,savingFor:h.savingFor??null,stock:shrine.stock.map(({name,price})=>({name,price})),
@@ -3672,7 +3710,15 @@ function drawBattleFX(h){
   }
   for(let e of effects){
     let f=e.time/e.duration;
-    if(e.kind==='turn'){
+    if(e.kind==='cloud'){
+      for(let j=0;j<6;j++){
+        let a=j*2.4+e.x+f*1.7,d=.12+f*.42,t=clamp((f-j*.025)*1.15);
+        let x=e.x+d*sin(a),z=e.z+d*cos(a),y=.18+t*(.91+j%3*.44);
+        let r=.42+t*.51,alpha=clamp(t*5)*(1-t*t);
+        spot(x,y,z,r,r*.89,j%2?0x7e849a:0xb7c9dc,.84*alpha);
+        spot(x,y+.18,z,.055,.088,0xbdefff,alpha)
+      }
+    }else if(e.kind==='turn'){
       radiantCross(e.x,1.07+f*1.49,e.z,1.1*ease((1-f)*2))
     }else if(e.kind){
       let drain=e.kind==='lifeDrain',p=[e.x,1.13,e.z];
@@ -4058,32 +4104,44 @@ function drawVitals(){
   }
   return left+cols*(w+2)-2
 }
-function drawLog(x,y){
+function drawLog(x,y,title){
   if(!events.length)return;
   let portrait=W<700&&H>W,rows=portrait?6:H<640?8:10;
-  let s=clamp(Math.round(H/440),2,4),w=164*s,scale=Math.min(1,W*(portrait?.72:.31)/w);
   y+=(portrait?36:24)*px;
-  if(age-hero.potionAt<potionTime){
-    let size=potionTitleSize(),room=W/2-46*size-x-6;
+  let unit=clamp(Math.round(H/440),2,4),s=2*unit;
+  let space=(H*(portrait?.4:.73)-y)/rows;
+  let scale=Math.min(1,W*(portrait?.72:.31)/(164*unit),space/(9*s));
+  if(scale<=0)return;
+  let line=Math.min(11*s,space/scale),inset=(line-7*s)/2;
+  let w=Math.min(164*s,(portrait?W-2*x:W*.44-x)/scale);
+  function reserve(halfWidth,top){
+    if(top>=y+rows*line*scale)return;
+    let room=W/2-halfWidth-x-6;
     if(room>=W*.2)w=Math.min(w,room/scale);
-    else rows=Math.min(rows,Math.floor((H*.245-10*size-y-2)/(11*s*scale)));
-    if(rows<1)return
+    else rows=Math.min(rows,Math.floor((top-y-2)/(line*scale)))
   }
+  if(!portrait&&noticeTime>0)reserve(notice.length*3.5*px,y+2*px);
+  if(title)reserve(title.name.length*3.5*title.s,title.y);
+  if(age-hero.potionAt<potionTime){
+    let size=potionTitleSize();
+    reserve(46*size,H*.245-10*size)
+  }
+  if(rows<1)return;
   let slide=0;
   for(let e of events)slide+=1-ease((age-e.at)/.2);
   ctx.save();
   ctx.translate(x,y);ctx.scale(scale,scale);
-  ctx.beginPath();ctx.rect(0,0,w,rows*11*s);ctx.clip();
+  ctx.beginPath();ctx.rect(0,0,w,rows*line);ctx.clip();
   let band=ctx.createLinearGradient(0,0,w,0);
   band.addColorStop(0,'#0b090de0');band.addColorStop(.73,'#0b090d9c');band.addColorStop(1,'#0b090d00');
   for(let i=events.length-1;i>=0;i--){
     let row=events.length-1-i-slide;
     if(row>=rows)break;
     if(row<=-1)continue;
-    let {message,color,at}=events[i],top=Math.round(row*11*s);
+    let {message,color,at}=events[i],top=Math.round(row*line);
     ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.045*Math.max(0,row));
-    rect(0,top,w,11*s,band);rect(0,top+s,s,9*s,color);
-    ctx.save();ctx.translate(4*s,top+2*s);
+    rect(0,top,w,line,band);rect(0,top+s,s,line-2*s,color);
+    ctx.save();ctx.translate(4*s,top+inset);
     ctx.scale(Math.min(1,(w-6*s)/(message.length*6*s)),1);
     text(message,0,0,s,color);
     ctx.restore()
@@ -4186,14 +4244,12 @@ function drawPotionTitle(){
   text('+'+hero.potionHeal+' HP',x+55*s,y-3*s,s,'#97ffb3');
   ctx.globalAlpha=1
 }
-function drawSpellTitle(){
+function spellTitle(){
   let t=age-hero.spellAt,life=hero.titleSpell==='magicMissile'?.59:1.12;
-  if(t>=life)return;
+  if(phase==='well'||t>=life)return;
   let {name,color}=spellBook[hero.titleSpell];
   let s=Math.max(1,Math.min(Math.round(H/142),Math.floor(W/(name.length*7+8))));
-  ctx.globalAlpha=clamp(Math.min(t*15,(life-t)*1.74/life));
-  text(name,W/2,H*.365-(3.5+2*t)*s,s,color,true,2);
-  ctx.globalAlpha=1
+  return {name,color,s,y:H*.365-(3.5+2*t)*s,alpha:clamp(Math.min(t*15,(life-t)*1.74/life))}
 }
 function duration(seconds){
   let n=Math.floor(seconds),parts=[Math.floor(n/60)%60,n%60];
@@ -4298,9 +4354,15 @@ function drawHud(){
     soundButton.style.width=126*f+'px';soundButton.style.height=(m+16*f)+'px';soundButton.style.bottom=bottom+'px'
   }
   if(phase==='shop'){drawShop();return}
-  drawLog(m,y);
+  let title=spellTitle();
+  drawLog(m,y,title);
   if(phase==='well'){drawWellTitle();return}
-  drawSpellTitle();drawPotionTitle();
+  if(title){
+    ctx.globalAlpha=title.alpha;
+    text(title.name,mid,title.y,title.s,title.color,true,2);
+    ctx.globalAlpha=1
+  }
+  drawPotionTitle();
   let champion=vault.paid?vault.guard:boss;
   if(champion&&champion.hp>0&&revealed(champion)&&dist(champion,hero)<12){
     let w=Math.round(Math.min(328,W*.47)),Y=y+16*s;
