@@ -1189,7 +1189,7 @@ function resetBrain(){
   brain={foe:null,side:rand()<.5?-1:1,planUntil:0,escape:null,watchdogs:0,castAt:clock+1.1};
   hero.way=null;progress()
 }
-const events=[],eventLife=8;
+const events=[],eventLife=14;
 const ailments={
   bleed:{label:'BLEEDING',color:'#ff626b',interval:1},
   rot:{label:'ROT',color:'#bbdb73',interval:1},
@@ -4106,14 +4106,13 @@ function drawVitals(){
 }
 function drawLog(x,y,title){
   if(!events.length)return;
-  let portrait=W<700&&H>W,rows=portrait?6:H<640?8:10;
+  let portrait=W<700&&H>W,rows=portrait?14:H<640?16:18;
   y+=(portrait?36:24)*px;
-  let unit=clamp(Math.round(H/440),2,4),s=2*unit;
+  let s=clamp(Math.round(H/360),2,6),w=164*s;
   let space=(H*(portrait?.4:.73)-y)/rows;
-  let scale=Math.min(1,W*(portrait?.72:.31)/(164*unit),space/(9*s));
+  let scale=Math.min(1,W*(portrait?.72:.31)/w,space/(9*s));
   if(scale<=0)return;
   let line=Math.min(11*s,space/scale),inset=(line-7*s)/2;
-  let w=Math.min(164*s,(portrait?W-2*x:W*.44-x)/scale);
   function reserve(halfWidth,top){
     if(top>=y+rows*line*scale)return;
     let room=W/2-halfWidth-x-6;
@@ -4139,7 +4138,7 @@ function drawLog(x,y,title){
     if(row>=rows)break;
     if(row<=-1)continue;
     let {message,color,at}=events[i],top=Math.round(row*line);
-    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.045*Math.max(0,row));
+    ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.025*Math.max(0,row));
     rect(0,top,w,line,band);rect(0,top+s,s,line-2*s,color);
     ctx.save();ctx.translate(4*s,top+inset);
     ctx.scale(Math.min(1,(w-6*s)/(message.length*6*s)),1);
