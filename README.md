@@ -9,7 +9,7 @@ Leave the opening screen alone to watch a random hero descend, or click a portra
 The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends.
 
 - The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP. At 60% health or below, the hero looks for a chance to drink. Taking a hit can interrupt the drink.
-- Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter torch or orb, or more maximum health. Upgrades last for the run.
+- Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
 - Winning a thief duel earns an item. Losing costs 20% of your gold, rounded up. The first combatant to reach 1 HP yields.
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
 - The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
@@ -34,7 +34,7 @@ HP is health. MP is mana. Dexterity (DEX) helps the hero evade arrows and traps.
 
 | Class | HP | MP | MP/sec | DEX | Auto dodge | Armor | Starting attack damage |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Rogue | 10 | 100 | 5 | 12 | 60% | Mail | Sword 2 |
+| Rogue | 10 | 100 | 5 | 14 | 70% | Mail | Sword 2 |
 | Warrior | 16 | 0 | 0 | 6 | 20% | Plate | Greatsword 4 |
 | Mage | 6 | 150 | 15 | 9 | 45% | None | Magic Missile 3, dagger 1 |
 | Ranger | 10 | 100 | 5 | 12 | 60% | Mail | Bow 3, dagger 1 |
@@ -54,6 +54,8 @@ Fights with a sword and uses defensive magic. **Only the Rogue can detect traps.
 ### Warrior
 
 Has the most health and the strongest melee attack. The greatsword's third hit adds 2 damage instead of 1. The Warrior uses no mana and has no spells.
+
+The Warrior carries a softly glowing shield instead of a torch. Face an attacker to automatically block a direct strike, charge, arrow, or bolt. The shield needs **2.5 seconds** to recover after a block. It cannot stop attacks from behind, area effects, traps, or ongoing damage.
 
 Plate blocks 1 damage per hit except poison. Its weight subtracts 2 from DEX for arrow and trap checks and makes rolls and sidesteps take **50% longer to recharge**. The Enchanter improves the Warrior's dexterity instead of mana.
 

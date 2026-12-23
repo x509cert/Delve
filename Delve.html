@@ -1185,7 +1185,7 @@ function makeLevel(){
   }while(!connected());
   revealRoom(0);
   hero.detectTrapsUntil=0;hero.evade=hero.slow=hero.chill=hero.sidestep=0;hero.lastTrap=hero.lastArrow=null;hero.spellAt=-10;requested.spell=null;
-  hero.x=0;hero.z=arrival-areas[0].d;hero.a=0;hero.kx=hero.kz=hero.roll=hero.swing=hero.draw=hero.stun=hero.ifr=hero.cast=0;
+  hero.x=0;hero.z=arrival-areas[0].d;hero.a=0;hero.kx=hero.kz=hero.roll=hero.swing=hero.draw=hero.stun=hero.ifr=hero.cast=hero.block=0;
   hero.aimTarget=null;hero.dagger=false;hero.potionAt=-10;hero.sip=hero.sipView=0;
   hero.hp=Math.min(hero.max,hero.hp+1);
   focus=pt(hero.x+.44,hero.z-.13);u.cool.value=Math.max(.68,1-.046*(depth-1));
@@ -1474,10 +1474,10 @@ const spellBook={
     effect:()=>`RESTORE UP TO ${hero.job.healPower??4} HP`}
 };
 const classes=[
-  {name:'Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',canImbue:true,
+  {name:'Rogue',hp:10,dex:14,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',canImbue:true,
     skills:['detectTraps','shield']},
   {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',dodgePenalty:2,dodgeRecovery:1.5,
-    cloak:0x933928,weapon:'Greatsword',skills:[]},
+    cloak:0x933928,weapon:'Greatsword',blockRecovery:2.5,skills:[]},
   {name:'Mage',female:true,hp:6,dex:9,mana:150,regen:15,damage:1,armor:0,gear:'None',cloak:0x65519f,weapon:'Dagger',ranged:'magicMissile',daggerRange:1.27,
     skills:['fireball','iceStorm','shield','magicMissile','chainBolt','frostNova','lifeDrain','smartBomb']},
   {name:'Ranger',female:true,hp:10,dex:12,mana:100,regen:5,damage:1,armor:0,gear:'Mail',cloak:0x396f47,weapon:'Bow',canImbue:true,
@@ -1493,7 +1493,8 @@ function restart(selection){
   events.length=0;
   let roll=Math.imul(runSeed,0x9e3779b1)>>>0,index=selection??Math.floor(roll*classes.length/4294967296),job=classes[index];
   castPortraits=preparePortraits(roll);
-  u.lightColor.value.set(1,job.turnsUndead?.68:.53,job.turnsUndead?.22:.194);
+  if(job.blockRecovery)u.lightColor.value.set(.58,.81,1);
+  else u.lightColor.value.set(1,job.turnsUndead?.68:.53,job.turnsUndead?.22:.194);
   hero=Object.assign(unit('hero',0,0,.38,job.hp),{job,skin:castPortraits[index].skin,pots:1,sword:0,torch:0,combo:0,chain:0,rollCd:0,drink:0,step:0,
     mana:job.mana,maxMana:job.mana,manaRegen:job.regen,shieldUntil:0,bombReadyAt:0,mods:{},scrolls:{},purchases:[],weaponDamage:0,weaponCrit:0,
     spellCost:{...Object.fromEntries(job.skills.map(k=>[k,spellBook[k].cost])),...job.costs},
@@ -1980,7 +1981,7 @@ function brandish(){
   let h=hero;
   for(let o of actors)if(o.hp>0&&(o.kind==='rat'||o.kind==='bat')&&dist(h,o)<1.43+h.torch*.12&&abs(delta(toward(h,o),h.a))<1.96&&clear(h,o)){
     let a=toward(h,o);o.kx=sin(a)*3.8;o.kz=cos(a)*3.8;o.stun=.205;o.wind=0;o.dash=0;o.cool=.61;
-    burst(o.x,.69,o.z,4,0xff892f,.52)
+    burst(o.x,.69,o.z,4,h.job.blockRecovery?0x98eaff:0xff892f,.52)
   }
 }
 function walk(o,a,speed,dt){
@@ -2014,6 +2015,20 @@ function dodge(a,side){
 }
 function dexRoll(){return 1+Math.floor(rand()*20)}
 function dodgeScore(){return hero.dexterity-(hero.job.dodgePenalty??0)}
+function canBlock(angle,attack){
+  let h=hero;
+  return h.job.blockRecovery&&!h.block&&!h.ifr&&!h.stun&&!h.sip&&!h.roll&&!h.sidestep&&!h.evade&&
+    attack!=='slam'&&attack!=='quake'&&attack!=='drain'&&abs(delta(angle,h.a))<1.21
+}
+function blockAttack(angle,attack){
+  if(!canBlock(angle,attack))return false;
+  let h=hero;
+  h.block=h.job.blockRecovery;
+  burst(h.x+.74*sin(angle),1.1,h.z+.74*cos(angle),12,0xb8efff,.68);
+  hitLabels.push({x:h.x,z:h.z,y:2.12,at:age,blocked:true,side:0});
+  logEvent('SHIELD BLOCK','#9bddff');fx('clang');
+  return true
+}
 function dodgeArrow(p){
   let h=hero,roll=dexRoll(),avoided=roll<=dodgeScore();
   h.lastArrow={roll,avoided,dodge:null};
@@ -2181,6 +2196,7 @@ function attackEnemy(o){
   }
   else fx(['chomp','fang','venom'].includes(o.attack)?'chomp':o.attack==='claw'?'claw':'sword');
   if(d<o.range&&(drain||quake||dif<(smash?.9:1.23))&&clear(o,hero)&&hero.ifr<=0){
+    if(blockAttack(toward(hero,o),o.attack))return;
     if(o.attack==='venom'){
       interruptPotion();
       if(!hero.poison)applyPoison(hero);
@@ -2229,7 +2245,10 @@ function updateBolts(dt){
         if(p.avoided)continue
       }
     }
-    if(dist(p,hero)<hero.r+.15){p.life=0;hurt(hero,p.damage,p.a,3.6)}
+    if(dist(p,hero)<hero.r+.15){
+      p.life=0;
+      if(!blockAttack(p.a+PI))hurt(hero,p.damage,p.a,3.6)
+    }
   }
   bolts=bolts.filter(p=>p.life>0)
 }
@@ -2261,7 +2280,7 @@ function enemy(o,dt){
   if(o.dash>0){
     o.dash-=dt;walk(o,o.a,rat?7.33:bat?9.3:8.48,dt);
     if(d<o.r+h.r+.28&&!o.scored&&clear(o,h)){
-      if(hurt(h,spec.damage,o.a,o===boss?6:3)&&o.kind==='hound')afflict(h,'burn',2);
+      if(!blockAttack(toward(h,o),o.attack)&&hurt(h,spec.damage,o.a,o===boss?6:3)&&o.kind==='hound')afflict(h,'burn',2);
       o.scored=true
     }
     return
@@ -2499,12 +2518,13 @@ function chooseImbue(index){
   shrine.reserved=shrine.reserved===o?null:o;
   fx('coin')
 }
+function lightName(h){return h.job.blockRecovery?'Shield':h.job.turnsUndead?'Orb':'Torch'}
 function shrineUpgrade(){
   let h=hero;shrine.bought=true;shrine.at=clock;
   if(depth%3===1)h.sword++;
   if(depth%3===2)h.torch++;
   if(depth%3===0){h.max+=2;h.hp+=2}
-  logEvent('SHRINE BONUS: '+['MORE HEALTH','STRONGER WEAPON',h.job.turnsUndead?'BRIGHTER ORB':'BRIGHTER TORCH'][depth%3],ochre);
+  logEvent('SHRINE BONUS: '+['MORE HEALTH','STRONGER WEAPON','BRIGHTER '+lightName(h).toUpperCase()][depth%3],ochre);
   ring(shrine,2.3,0xfeda8e,.89);burst(shrine.x,1.88,shrine.z,24,0xffc644,.84);fx('key')
 }
 function equipItem(o){
@@ -2740,7 +2760,7 @@ function duelStrike(){
   let damage=mine?(Math.max(3,bladeDamage(h))+h.weaponDamage+Number(!!h.mods.imbue)+Number(d.attack))*(crit?2:1):rand()<.5?2:3;
   if(parry){
     burst(h.x,1.1,h.z,12,0xffdc77);fx('clang');pause=.067
-  }else hurt(to,damage,from.a,0,crit?'crit':'duel');
+  }else if(mine||!blockAttack(toward(h,from),from.attack))hurt(to,damage,from.a,0,crit?'crit':'duel');
   if(crit)h.crits++;
   let line=hp===to.hp?unitName(to)+(parry?' PARRIES':' BLOCKS'):
     unitName(from)+(crit?' CRIT ':' HITS ')+(hp-to.hp)+' DMG';
@@ -2902,7 +2922,7 @@ function pilot(){
     if(score<baseline){baseline=score;target=o}
   }
   b.foe=target;
-  if(threat&&!h.rollCd&&threat!==b.lastDodge&&(!h.swing||h.swing<h.duration*.5)){
+  if(threat&&!h.rollCd&&threat!==b.lastDodge&&(!h.swing||h.swing<h.duration*.5)&&!canBlock(toward(h,threat),threat.attack)){
     b.lastDodge=threat;
     if(rand()<.74||isMajorFoe(threat)){
       let a=toward(h,threat);
@@ -2927,7 +2947,8 @@ function pilot(){
     goal='Life drain';return {spell:'lifeDrain',target}
   }
   let detecting=spellTime('detectTraps')>0;
-  let guarding=h.job.skills.includes('shield')&&!spellTime('shield')&&(danger||h.hp<=h.max*.4&&target&&dist(h,target)<4&&detecting);
+  let guarding=h.job.skills.includes('shield')&&!spellTime('shield')&&
+    (danger||h.job.name==='Rogue'&&target&&dist(h,target)<6&&clear(h,target));
   if(guarding&&spellReady('shield')&&free){
     goal='Cast shield';return {spell:'shield'}
   }
@@ -3166,7 +3187,7 @@ function state(){
     class:h.job.name,loadout:h.job.name==='Rogue'||h.job.name==='Ranger'?h.job.weapon:h.job.name,gender:h.job.female?'female':'male',skinTone:h.skin,weapon:h.dagger?'Dagger':h.job.weapon,armorType:h.job.gear,armor:h.job.armor,
     scrolls:Object.fromEntries(Object.entries(h.scrolls).map(([k,v])=>[k,v===true?true:v-runTime])),
     meleeDamage:h.job.damage+h.weaponDamage+Number(!!h.mods.imbue)+Math.floor(h.sword/2),upgrades:Object.keys(h.mods),imbue:h.mods.imbue?.element??null,
-    light:h.job.turnsUndead?'Orb':'Torch',skills:[...h.job.skills],mana:h.mana,maxMana:h.maxMana,casts:{...h.casts},casting:h.cast?h.lastSpell:null,shield:spellTime('shield'),
+    light:lightName(h),blockCooldown:h.block,skills:[...h.job.skills],mana:h.mana,maxMana:h.maxMana,casts:{...h.casts},casting:h.cast?h.lastSpell:null,shield:spellTime('shield'),
     dexterity:h.dexterity,dodgeChance:dodgeScore()/20,dodgeCooldown:h.rollCd,evading:h.evade>0||h.sidestep>0,slowed:h.slow>0||h.chill>0,chilled:h.chill>0,detectTraps:spellTime('detectTraps')>0,
     detectTrapsTime:spellTime('detectTraps'),smartBombCooldown:spellTime('smartBomb'),lastTrap:h.lastTrap&&{...h.lastTrap},
     lastArrow:h.lastArrow&&{...h.lastArrow},sidestepping:h.sidestep>0,rotTicks:h.rot?.ticks??0,poisonTicks:h.poison?.ticks??0,
@@ -3367,7 +3388,7 @@ function ambience(){
     }
     nextEcho=now+11+Math.random()*7
   }
-  if(now>=crackle){
+  if(!hero.job.blockRecovery&&now>=crackle){
     noise(2400+Math.random()*2500,540,.083,.017+Math.random()*.036);
     crackle=now+.058+Math.random()*.263
   }
@@ -3570,6 +3591,28 @@ function whiteCape(h,s,z,swish,cloak){
   }
   for(let i=0;i<8;i++)quad(top[i],top[i+1],bottom[i+1],bottom[i],i%2?cloak:tint(cloak,.87),7)
 }
+function shieldRaise(h){return ease((h.block-h.job.blockRecovery+.48)/.31)}
+function drawWarriorShield([x,y,z],guard){
+  let a=.72-.64*guard,tilt=.39-.24*guard;
+  function point(u,v,d){
+    let f=d*cos(tilt)-v*sin(tilt);
+    return [x+u*cos(a)+f*sin(a),y+v*cos(tilt)+d*sin(tilt),z-u*sin(a)+f*cos(a)]
+  }
+  function disc(from,to,r,color,material=2){
+    rod(point(0,0,from),point(0,0,to),r,color,material,12)
+  }
+  disc(.07,.16,.531,brass);
+  disc(.16,.19,.492,0x93e6ff,4);
+  disc(.19,.215,.456,0x254769);
+  for(let [u,v] of circle(8)){
+    rod(point(.135*u,.135*v,.22),point(.416*u,.416*v,.22),.045,hem,2,5,.012);
+    oval(...point(.508*u,.508*v,.17),.027,.027,.027,ivory,2,5)
+  }
+  disc(.215,.27,.193,hem);
+  disc(.27,.31,.146,guard?0xffffff:0x8adeff,4);
+  oval(...point(0,0,.316),.089,.089,.089,0xe0faff,4,6);
+  return point(0,.56,.35)
+}
 function drawHero(returnY=null){
   let h=hero,a=h.a,f=h.swing?1-h.swing/h.duration:0,t=sin(h.walk)*h.gait,
     side=sin(PI*h.sidestep/.24),s=sin(clock*3.45)*.019+abs(t)*.084-.157*side,hit=h.stun*1.19,
@@ -3728,6 +3771,8 @@ function drawHero(returnY=null){
   }else if(!atWell&&!h.sip&&cleric)mace(hand,arc,pitch,1.04+Math.min(.16,h.sword*.03),h.weaponColor);
   else if(!atWell&&!h.sip)sword(hand,arc,pitch,(warrior?1.34:h.job.ranged?.582:1.077)+Math.min(.197,h.sword*.035),h.mods.imbue?.color??h.weaponColor??(h.sword?0xffffe8:0xc9e2ee),h.sword>0);
   let thrust=h.swing?sin(clamp(f*1.89)*PI):0,tx=.697+.055*t-.215*thrust,ty=1.338+s-.16*thrust+.035*sin(clock*5),tz=.259-.14*t+.56*thrust;
+  let guard=warrior?shieldRaise(h):0;
+  if(warrior){tx=.582+.052*t-.46*guard;ty=.974+s+.19*guard;tz=.39-.082*t+.28*guard}
   if(h.draw){tx=.467;ty=1.296+s;tz=-.287}
   if(atWell){tx=.559;ty=1.175+s-.234*bend;tz=-.658+.443*bend}
   let left=[tx,ty,tz],end=cleric?[tx,ty+.31+.018*sin(age*4),tz]:[tx+.084,ty+.685-.208*thrust,tz+.065];
@@ -3741,7 +3786,8 @@ function drawHero(returnY=null){
       for(let d of [-1,1])rod([tx+d*.093,ty,tz],[tx+d*.145,ty+.116,tz+.04],.044,steel,2,5)
     }else oval(...left,.109,.112,.115,hide,3,6)
   }
-  if(!cleric){
+  if(warrior)end=drawWarriorShield(left,guard);
+  else if(!cleric){
     if(atWell)end[2]-=.446;
     rod([tx-.041,ty-.27,tz],end,.063,wood,1);
     cyl(end[0],end[1]-.082,end[2],.103,.25,iron,2,7,.17);cyl(end[0],end[1]+.014,end[2],.173,.061,hem,2);
@@ -4670,7 +4716,10 @@ function sunOrb(x,y,z,k){
   B.pose()
 }
 function carriedLight(k){
-  if(hero.job.turnsUndead)sunOrb(...torchPos,k);
+  if(hero.job.blockRecovery){
+    let [x,y,z]=torchPos;
+    spot(x,y-.41,z,.98*k,.98*k,0x75d6ff,.32+.04*sin(age*2.3)+.34*shieldRaise(hero))
+  }else if(hero.job.turnsUndead)sunOrb(...torchPos,k);
   else flame(...torchPos,k,53)
 }
 function flame(x,y,z,k,seed){
@@ -5109,7 +5158,9 @@ function lightScene(){
     u.lights.value[slot].set(t.x+(t.angle?z:0),.8,t.z+(t.angle?0:z),3.2);
     u.colors.value[slot--].set(1.4,.45,.08)
   }
-  light.intensity=(tombstone?.92:1.74+Math.min(.57,h.torch*.117))+sin(age*13)*.066+cos(age*22)*.047;
+  let shieldLight=h.job.blockRecovery&&(!tombstone||phaseTime<=fallTime||h.ferry==='ready'&&phaseTime>=reformAt);
+  let pulse=shieldLight?.035*sin(age*2.3)+.28*shieldRaise(h):sin(age*13)*.066+cos(age*22)*.047;
+  light.intensity=(tombstone?.92:(shieldLight?1.18:1.74)+Math.min(.57,h.torch*.117))+pulse;
   if(phase==='shop')light.intensity*=.72;
   light.distance=8.55+Math.min(2.44,h.torch*.74);
   u.power.value=light.intensity;u.reach.value=light.distance;u.time.value=age;
@@ -5443,11 +5494,12 @@ function drawVitals(foot){
   if(!hero.maxMana){
     let left=x+1.42*r,width=Math.min(148*f,W-left-margin);
     let scale=width/(148*f);
-    ctx.save();ctx.translate(left,y);ctx.scale(scale,scale);
-    icon('shield',0,-15*f,f);
-    text('PLATE BLOCKS '+hero.job.armor+' DAMAGE',12*f,-14*f,f,ochre);
-    text(dodgeScore()*5+'% TRAP AND ARROW DODGE',0,-4*f,f,cream);
-    text('DODGE COOLDOWN +'+Math.round((hero.job.dodgeRecovery-1)*100)+'%',0,6*f,f,cream);
+    ctx.save();ctx.translate(left,y-4*f*scale);ctx.scale(scale,scale);
+    icon('shield',0,-20*f,f);
+    text(hero.block?'SHIELD IN '+Math.ceil(hero.block*10)/10+'S':'SHIELD READY',12*f,-19*f,f,'#9bddff');
+    text('PLATE BLOCKS '+hero.job.armor+' DAMAGE',0,-9*f,f,ochre);
+    text(dodgeScore()*5+'% TRAP AND ARROW DODGE',0,f,f,cream);
+    text('DODGE COOLDOWN +'+Math.round((hero.job.dodgeRecovery-1)*100)+'%',0,11*f,f,cream);
     ctx.restore();return left+width
   }
   globe(x+gap,y,r,hero.mana,hero.maxMana,true);
@@ -5607,14 +5659,14 @@ function drawHits(){
     let q=labelPoint.set(p.x,p.y+.38+t*1.22,p.z).project(camera);
     if(abs(q.x)>1||abs(q.y)>1)continue;
     let str=p.trapKind?(p.clear?'CLEARED '+trapNames[p.trapKind]:trapNames[p.trapKind]+' -'+p.damage+' HP'):
-      p.dodge?'DODGE':p.immune?'IMMUNE':(p.crit?'CRIT! ':'')+p.damage;
+      p.blocked?'BLOCK':p.dodge?'DODGE':p.immune?'IMMUNE':(p.crit?'CRIT! ':'')+p.damage;
     if(p.trapKind)s=Math.max(1,Math.min(s,Math.floor(W*(W>H?.4:.94)/(6*str.length))));
     let w=str.length*3*s;
     let x=clamp((q.x+1)*W/2+p.side*s*9*t,w,W-w),y=(1-q.y)*H/2;
     for(let a of placed)if(abs(a.x-x)<w+a.w&&abs(y-a.y)<10*s)y=a.y-10*s;
     placed.push({x,y,w});
     ctx.globalAlpha=clamp((1-t)*4);
-    text(str,x,y,s,p.player?'#ff3030':p.dodge||p.clear?'#9bffe0':p.crit?'#ffcf4d':p.ice?'#aee8ff':p.immune?'#ffb05c':cream,true)
+    text(str,x,y,s,p.player?'#ff3030':p.dodge||p.clear?'#9bffe0':p.crit?'#ffcf4d':p.ice||p.blocked?'#aee8ff':p.immune?'#ffb05c':cream,true)
   }
   ctx.globalAlpha=1
 }
@@ -5859,6 +5911,7 @@ function drawIntro(){
     let weapon=job.weapon.toUpperCase();
     if(job.ranged)weapon+=' / '+(job.ranged==='arrow'?'DAGGER':'MAGIC MISSILE');
     else if(job.turnsUndead)weapon+=' / TURNS UNDEAD';
+    else if(job.blockRecovery)weapon+=' + SHIELD';
     else if(job.name==='Rogue')weapon+=' + MAGIC';
     let armor=job.gear==='None'?'NO ARMOR':job.gear==='Plate'?'PLATE MAIL':job.gear.toUpperCase();
     function equipment(symbol,label,row,color){
