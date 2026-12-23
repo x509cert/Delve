@@ -15,6 +15,7 @@ button:focus-visible{outline:1px solid #ae8556;outline-offset:-6px}
 <body>
 <canvas id="world"></canvas><canvas id="hud"></canvas>
 <button id="sound" aria-label="Click for sound"></button>
+<button id="log" aria-label="Combat log" hidden></button>
 <script type="module">
 const PI=Math.PI, TAU=2*PI, sin=Math.sin, cos=Math.cos, hypot=Math.hypot, abs=Math.abs,
   clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v)), mix=(a,b,t)=>a+(b-a)*t,
@@ -1474,7 +1475,7 @@ const spellBook={
 };
 const classes=[
   {name:'Rogue',hp:10,dex:12,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',canImbue:true,
-    skills:['fireball','iceStorm','detectTraps','shield','layTrap']},
+    skills:['detectTraps','shield']},
   {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',dodgePenalty:2,dodgeRecovery:1.5,
     cloak:0x933928,weapon:'Greatsword',skills:[]},
   {name:'Mage',female:true,hp:6,dex:9,mana:150,regen:15,damage:1,armor:0,gear:'None',cloak:0x65519f,weapon:'Dagger',ranged:'magicMissile',daggerRange:1.27,
@@ -2445,6 +2446,7 @@ function shopStock(){
   return shuffle(offers.filter(availableOffer)).slice(0,5)
 }
 function enchantSpell(h){
+  if(h.job.name==='Rogue')return 'shield';
   return h.job.skills.includes('heal')?'heal':h.casts.iceStorm>h.casts.fireball?'iceStorm':'fireball'
 }
 const manaRegenReward='REGAIN 2 MORE MANA PER SECOND',critReward='+8% CRITICAL HIT CHANCE';
@@ -2999,6 +3001,12 @@ function pilot(){
 // CONTROLS
 let keys=new Set(),lastInput=-20,held=null,requested={},pad={},pressedButtons=0,touch=null,spellButtons=[];
 let imbueButtons=[],controllerPresent=false;
+const logButton=document.querySelector('#log'),mobileLayout=matchMedia('(max-width: 699px), (pointer: coarse)');
+let logOpen=null,logBounds=null;
+logButton.addEventListener('click',e=>{
+  logOpen=logButton.ariaExpanded!=='true';
+  if(e.detail)logButton.blur()
+});
 const activeKeys=['KeyA','KeyD','KeyS','KeyW','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','ShiftLeft','ShiftRight','Space',
   ...Object.values(spellBook).map(s=>'Key'+s.key)];
 function requestSpell(kind){
@@ -3027,6 +3035,7 @@ function reclaim(){
 function resumeDemo(){mode='attract';keys.clear();requested={};touch=held=null;resetBrain()}
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target===logButton&&(e.code==='Enter'||e.code==='Space'))return;
   if(activeKeys.includes(e.code))e.preventDefault();
   if(phase==='dead'){if(!e.repeat)nextRun();return}
   if(phase==='shop'&&/^Digit[123]$/.test(e.code)&&shrine.imbues.length){
@@ -3051,6 +3060,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{keys.delete(e.code);if(e.code===held?.code)held=null});
 addEventListener('blur',()=>{keys.clear();held=touch=null;pad={}});
 addEventListener('pointerdown',e=>{
+  if(e.target===logButton)return;
   if(phase==='dead'){
     if(phaseTime<fallTime)return;
     let y=1.1-2.32*(1-clamp((phaseTime-fallTime)*1.62))**3;
@@ -5505,10 +5515,10 @@ function logScroll(w,top,height,s){
   let left=-6*s,width=w+12*s;
   ctx.save();ctx.imageSmoothingEnabled=false;
   let opacity=ctx.globalAlpha;
-  ctx.globalAlpha=opacity*.76;
+  ctx.globalAlpha=opacity*.54;
   let slice=Math.ceil(height/s)+4;
   ctx.drawImage(paper,0,216-slice,180,slice,left,top-2*s,width,height+4*s);
-  ctx.globalAlpha=opacity*.89;
+  ctx.globalAlpha=opacity*.68;
   ctx.drawImage(paper,0,0,180,10,left,top-10*s,width,10*s);
   ctx.drawImage(paper,0,214,180,10,left,top+height,width,10*s);
   ctx.restore()
@@ -5521,12 +5531,22 @@ function logInk(color){
   return g>b?'#07402e':'#25245a'
 }
 function drawLog(x,y,title,hunted){
-  if(!events.length)return;
   let portrait=W<700&&H>W,rows=portrait?14:H<640?16:18;
+  y+=(portrait?hunted?49:36:24)*px;
+  let open=logOpen??!mobileLayout.matches;
+  if(!open){
+    let size=clamp(18*px,44,54),unit=Math.floor(size/16);
+    logBounds={x,y,w:size,h:size,open:false};
+    rect(x,y,size,size,'#b58b54');
+    rect(x+2,y+2,size-4,size-4,'#21191c');
+    icon('scroll',x+size/2-5*unit,y+size/2-5*unit,unit);
+    return
+  }
+  if(!events.length&&!logOpen)return;
   let s=clamp(Math.round(H/360),2,6),w=164*s;
   let bottom=H*(portrait?.4:.73),width=Math.min(w,W*(portrait?.72:.31));
   let rim=Math.ceil(9*width/164);
-  y+=(portrait?hunted?49:36:24)*px+rim;
+  y+=rim;
   if(spellButtons.length&&spellButtons[0].x<x+width)bottom=Math.min(bottom,spellButtons[0].y-4-rim);
   let space=(bottom-y)/rows;
   let scale=.9*Math.min(width/w,space/(9*s));
@@ -5549,10 +5569,12 @@ function drawLog(x,y,title,hunted){
   for(let e of events)slide+=1-ease((age-e.at)/.2);
   ctx.save();
   ctx.translate(x,y);ctx.scale(scale,scale);
-  let height=Math.min(rows,events.length-slide)*line;
-  ctx.globalAlpha=clamp(height/line)*clamp(eventLife-age+events.at(-1).at);
-  logScroll(w,rows*line-height,height,s);
+  let height=Math.min(rows,events.length?events.length-slide:1)*line,top=rows*line-height;
+  logBounds={x:x-6*s*scale,y:y+(top-10*s)*scale,w:(w+12*s)*scale,h:(height+20*s)*scale,open:true};
+  if(events.length)ctx.globalAlpha=clamp(height/line)*clamp(eventLife-age+events.at(-1).at);
+  logScroll(w,top,height,s);
   ctx.globalAlpha=1;
+  if(!events.length)text('NO RECENT EVENTS',w/2,top+inset,s,logInk(cream),true,1,'#ffe4a966');
   ctx.beginPath();ctx.rect(0,0,w,rows*line);ctx.clip();
   for(let i=events.length-1;i>=0;i--){
     let row=events.length-1-i-slide;
@@ -5565,7 +5587,7 @@ function drawLog(x,y,title,hunted){
     ctx.save();ctx.translate(10*s,top+inset);
     let coin=message.indexOf('GOLD'),units=message.length*6-(coin<0?0:15);
     ctx.scale(Math.min(1,(w-17*s)/(units*s)),1);
-    function write(str,x){text(str,x,0,s,ink,false,1,'#ffe4a933')}
+    function write(str,x){text(str,x,0,s,ink,false,1,'#ffe4a966')}
     if(coin<0)write(message,0);
     else{
       write(message.slice(0,coin),0);
@@ -5945,7 +5967,15 @@ function frame(now){
   poll();acc+=dt;
   while(acc>=1/60){update(1/60);acc-=1/60}
   if(audio)ambience();
-  render(dt);requestAnimationFrame(frame)
+  logBounds=null;
+  render(dt);
+  if(logBounds){
+    let {x,y,w,h,open}=logBounds;
+    if(logButton.ariaExpanded!==String(open))logButton.ariaExpanded=String(open);
+    if(logButton.hidden)logButton.hidden=false;
+    Object.assign(logButton.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
+  }else if(!logButton.hidden)logButton.hidden=true;
+  requestAnimationFrame(frame)
 }
 restart();window.__game={state,act};requestAnimationFrame(frame);
 

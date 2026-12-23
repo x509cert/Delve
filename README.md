@@ -11,7 +11,8 @@ The hero explores rooms, fights monsters, and searches chests for the key to the
 - The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP. At 60% health or below, the hero looks for a chance to drink. Taking a hit can interrupt the drink.
 - Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter torch or orb, or more maximum health. Upgrades last for the run.
 - Winning a thief duel earns an item. Losing costs 20% of your gold, rounded up. The first combatant to reach 1 HP yields.
-- The parchment shows recent combat and loot. The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
+- The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
+- The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
 - On death, the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
 
 ## Controls
@@ -43,15 +44,12 @@ All heroes can dodge and chain three melee strikes. The third strike hits harder
 
 ### Rogue
 
-Fights with a sword and magic. **Only the Rogue can detect or lay traps.** Lay Trap covers a wide arc in front of the Rogue, buying time to retreat. The Rogue can imbue the sword with poison, cold, or fire.
+Fights with a sword and uses defensive magic. **Only the Rogue can detect traps.** The Rogue can imbue the sword with poison, cold, or fire.
 
 | Key | Skill | MP | Effect |
 | --- | --- | ---: | --- |
-| Q | Fireball | 30 | Explodes on impact, damaging nearby enemies and setting them on fire. |
-| E | Ice Storm | 60 | Hits an area five times and slows enemies caught inside. |
 | R | Detect Traps | 90 | Reveals and automatically avoids traps for 120 seconds or until the next depth. |
 | F | Shield | 45 | Halves direct damage and knockback for 15 seconds. Does not protect against traps or damage over time. |
-| T | Lay Trap | 25 | Scatters caltrops that halve enemy movement speed and deal 1 damage per second. Starts at 4 seconds and lasts longer deeper down. |
 
 ### Warrior
 
