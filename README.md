@@ -6,14 +6,14 @@ Leave the opening screen alone to watch a random hero descend, or click a portra
 
 ## How a run works
 
-The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends.
+The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends. Each of the eight dungeon types has five possible names. The game picks one at random and announces it when you arrive.
 
-- The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP. At 60% health or below, the hero looks for a chance to drink. Taking a hit can interrupt the drink.
+- The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP and cures poison. The hero looks for a chance to drink when poisoned or at 60% health or below. A direct hit can interrupt the drink before it takes effect.
 - Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
 - Necromancers raise fallen skeletons as unarmed skeletons at half health. They now revive them **25% faster**: about 1.18 seconds to cast and 1.24 seconds to recover. Kill the Necromancer to stop the revivals.
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
 - The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
-- On death, the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
+- On death, the camera zooms in and replays the last two seconds at quarter speed. The Ferryman then revives you if available. Otherwise the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
 
 ## Controls
 
@@ -25,15 +25,17 @@ Your first input takes control. For a single action like casting a spell, press 
 | Attack | Space, gamepad A or X, or tap the dungeon |
 | Roll or sidestep | Shift or gamepad B |
 | Cast a spell | Press its letter key or tap its spell card |
-| Thief duel | During a roll to hit or confirm a critical, Space or gamepad A/X gives +2 to your attack, Shift or gamepad B gives +2 to your defense. Tap for the bonus that applies. |
+| Thief duel | During an attack or critical confirmation, Space or gamepad A/X lowers your THAC0 by 2. Shift or gamepad B lowers your AC by 2 when defending. Tap for the applicable bonus. |
 | Choose a weapon imbue at the shop | 1 for poison, 2 for cold, 3 for fire, or tap the option |
 
 ## Thief duels
 
-When a thief ambushes you, the camera zooms in and a table appears in a puff of smoke. The hero and thief sit down and play out the duel automatically. The dice bounce across the table, and the face that lands on top determines each roll. Your dice are teal; the thief's are red.
+When a thief ambushes you, the camera zooms in and a table appears in a puff of smoke. The hero and thief sit down and play out the duel automatically. The dice bounce across the table, and the face that lands on top determines each roll. Your dice are teal; the thief's are red. Each result stays on screen for at least two seconds.
+
+Duels use AD&D's descending **Armor Class (AC)**: lower is harder to hit. **THAC0** means the roll needed to hit AC 0. A lower THAC0 makes attacking easier.
 
 1. **Initiative:** Each side rolls a d20 and adds its Dexterity modifier. The higher total goes first each round. The higher modifier breaks a tie; if both match, roll again.
-2. **Attack:** Roll a d20 and add the attack bonus. Meet or beat the target's Armor Class (AC) to hit. A natural 1 always misses. A natural 20 always hits and triggers a second attack roll to confirm a critical hit.
+2. **Attack:** Subtract the defender's AC from the attacker's THAC0. Roll that number or higher on a d20 to hit. For example, the Rogue needs **15 - 8 = 7** against the thief's leather armor. A natural 1 always misses. A natural 20 always hits and triggers a second roll using the same rule to confirm a critical hit.
 3. **Damage:** Warriors roll 2d6, Rogues and Clerics roll 1d8, and Rangers, Mages and thieves roll 1d6. A confirmed critical doubles the dice and damage bonus. The Warrior's shield automatically blocks a hit, then needs the next round to recover. The display shows the roll and how much HP the target actually lost after defenses.
 
 The first combatant to reach **1 HP** yields. Both stand up: the winner raises their hands in celebration and the loser shakes their fists. Win to claim an item in the bottom strip, or lose 20% of your gold, rounded up. Neither side can die in the duel.
@@ -42,19 +44,23 @@ The first combatant to reach **1 HP** yields. Both stand up: the winner raises t
 
 HP is health. MP is mana. Dexterity (DEX) helps the hero evade arrows and traps. The dodge column shows the starting chance to evade either automatically, before upgrades and without an active roll or spell.
 
-| Class | HP | MP | MP/sec | DEX | Auto dodge | Armor | Starting attack damage |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Rogue | 10 | 100 | 5 | 14 | 70% | Mail | Sword 2 |
-| Warrior | 16 | 0 | 0 | 6 | 20% | Plate | Greatsword 4 |
-| Mage | 6 | 150 | 15 | 9 | 45% | None | Magic Missile 3, dagger 1 |
-| Ranger | 10 | 100 | 5 | 12 | 60% | Mail | Bow 3, dagger 1 |
-| Cleric | 10 | 100 | 5 | 12 | 60% | Chain mail | Mace 2 |
+| Class | HP | MP | MP/sec | DEX | Auto dodge | Armor | Duel AC | Starting attack damage |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| Rogue | 10 | 100 | 5 | 14 | 70% | Studded leather | 7 | Sword 2 |
+| Warrior | 16 | 0 | 0 | 6 | 20% | Plate mail and shield | 3 | Greatsword 4 |
+| Mage | 6 | 150 | 15 | 9 | 45% | None | 10 | Magic Missile 3, dagger 1 |
+| Ranger | 10 | 100 | 5 | 12 | 60% | Scale mail | 6 | Bow 3, dagger 1 |
+| Cleric | 10 | 100 | 5 | 12 | 60% | Chain mail | 5 | Mace 2 |
+
+The character cards show starting AC, including equipment and Dexterity. The Warrior starts with plate mail (AC 3), a shield (-1) and DEX 6 (+1), for AC 3. Improving DEX to 8 removes that penalty.
 
 All heroes can dodge and chain three melee strikes. The third strike hits harder and breaks through a skeleton's guard. Melee and bow attacks start with a 16% chance to deal double damage.
 
 ### Rogue
 
 Fights with a sword and uses defensive magic. **Only the Rogue can detect traps.** The Rogue can imbue the sword with poison, cold, or fire.
+
+**Backstab** is automatic when attacking an unaware monster within dash range. The Rogue gets one hidden d20 roll per monster. On a roll at or below DEX (70% at the start), the Rogue darts behind the target if the path is clear and deals **double sword damage**. Backstab does not stack with a critical hit.
 
 | Key | Skill | MP | Effect |
 | --- | --- | ---: | --- |
@@ -86,10 +92,12 @@ Has the lowest health but the largest mana pool and fastest mana recovery. The M
 
 ### Ranger
 
-Fights from a distance with a bow and draws a dagger when enemies get close. Arrows cost no mana. The Ranger can buy Poison Arrows or choose a poison, cold, or fire weapon imbue. The Ranger has **no trap skills**.
+Fights from a distance with a bow and draws a dagger when enemies get close. Ordinary arrows cost no mana. Each arrow spell fires one enchanted shot. The Ranger can buy Poison Arrows or choose a poison, cold, or fire weapon imbue. The Ranger has **no trap skills**.
 
 | Key | Spell | MP | Effect |
 | --- | --- | ---: | --- |
+| Q | Blessed Arrow | 25 | Deals double arrow damage to undead and normal arrow damage to other targets. |
+| E | Flame Arrow | 25 | Deals normal arrow damage and burns the target for 4 seconds, dealing 1 extra damage at 2 and 4 seconds. Hounds resist the burn. |
 | H | Heal | 45 | Restores up to 4 HP to the Ranger. |
 
 ### Cleric
@@ -106,7 +114,7 @@ Carries a mace and a glowing orb. **Turn Undead** automatically destroys nearby 
 
 Spell cards show the current mana cost, time left on an active effect, or time until a spell is ready again. The tables above show starting costs. For example, **Heal costs 5 less mana per cast** means the Ranger pays 40 instead of 45, or the Cleric pays 70 instead of 75. It does not change how much health Heal restores. The Enchanter can instead increase mana recovery by 2 per second.
 
-Fire burns for 1 damage every 2 seconds. Poison deals 1-2 damage every second. Both effects last longer at greater depths. Hounds are immune to fire and take double ice damage. Ghosts are immune to cold.
+Flames around the hero mean burning, ice crystals mean cold, and green bubbles mean poison. Fire burns for 1 damage every 2 seconds. Poison deals 1-2 damage every second for 5-6 seconds at first. Both effects last longer at greater depths, except for Flame Arrow's fixed 4-second burn. Hounds are immune to fire and take double ice damage. Ghosts are immune to cold.
 
 Ordinary chests have a **10% chance** to grant a scroll. Scrolls activate automatically and do not duplicate an effect you already have.
 
