@@ -79,7 +79,7 @@ function floorProfile(){
   let pair=Math.floor((depth-1)/3),slot=(depth-1)%3;
   return slot===1?realms[(runSeed+pair)%realms.length]:profiles[(pair*2+slot/2)%profiles.length]
 }
-let theme=profiles[0];
+let theme=profiles[0],baseRooms,difficulty;
 const rgb=c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255];
 function tint(c,t){
   return (Math.min(255,(c>>16)*t)<<16)|(Math.min(255,(c>>8&255)*t)<<8)|Math.min(255,(c&255)*t)
@@ -669,7 +669,9 @@ function chamber(id,exit=false){
 }
 // The last branch leads from the stair chamber to the optional vault.
 function layout(){
-  const rooms=[chamber(0)],count=pick([4,5,5,6]);
+  const rooms=[chamber(0)];
+  if(depth===1)baseRooms=pick([4,5,5,6]);
+  const count=baseRooms+Math.floor(depth/5);
   areas.push(rooms[0]);
   for(let i=1;i<=count;i++){
     let extra=i===count,next=chamber(areas.length+1,i===count-1),parents=extra?[rooms.at(-1)]:shuffle(rooms.slice());
@@ -1306,7 +1308,7 @@ function buildArea(a){
   }else{
     stairs=pt(x+5.4*sign,z-3.51);
     shrine={...pt(x+2.04*sign,z-3.78),area:id,bought:false,name:pick(shopNames),vendor:depth%2?'male':'female',arrival:null,
-      stock:shopStock(),imbues:imbuements.filter(availableOffer)};
+      ...shopStock()};
     marketStall();
     B.pose(x,0,z);
     for(let i=0;i<9;i++)box(sign*5.4,-.17-i*.169,-2.71-i*.445,3.6,.323,.465,tint(theme.trim,1-i*.068));
@@ -1354,6 +1356,12 @@ function revealRoom(id){
   // The door is at the far end of a passage, so its approach is already in sight.
   for(let passage of room.links)areas[passage].revealed=true
 }
+function enemyScaling(){
+  // Snapshot permanent gains on entry, not wounds or the class's starting health.
+  let level=depth+Math.floor((hero.max-hero.job.hp)/2);
+  let power=hero.weaponDamage+Number(!!hero.mods.imbue)+Math.floor(Math.max(hero.sword,hero.torch)/2);
+  return {level,damageBonus:Math.floor(level/5),hpScale:1+.08*(depth-1)+.44*pressure+.04*power}
+}
 function makeLevel(){
   clearVaultPass();
   fightFrames.length=0;replay=null;
@@ -1363,6 +1371,7 @@ function makeLevel(){
   theme={...profile,name:profile.names[Math.floor(nameRoll()*profile.names.length)]};
   gaolRoll=rng(levelSeed^0x4b51a9d3);
   pressure=1-Math.exp(-(depth-1)/8);
+  difficulty=enemyScaling();
   do{
     for(let m of floorMeshes){scene.remove(m);m.geometry.dispose()}
     floorMeshes=[];traps=[];breakables=[];chests=[];lamps=[];statues=[];
@@ -1492,7 +1501,7 @@ const bestiary={
   golem:{r:.58,hp:8.7,speed:1.17,reach:2.03,range:2.54,wind:1.02,attack:'quake',damage:3},
   hound:{r:.424,hp:4.1,speed:2.6,reach:3.34,range:3.65,wind:.52,attack:'lunge',damage:2},
   mimic:{r:.46,hp:9,speed:2.34,reach:1.79,range:2.12,wind:.58,attack:'chomp',damage:2},
-  thief:{r:.34,hp:9,speed:6.4,gear:'Leather',dex:14},
+  thief:{r:.34,speed:6.4,gear:'Leather',dex:14},
   hunter:{r:.64,hp:28,speed:5.85,reach:2.16,damage:3},
   warden:{r:.71,hp:46,speed:2.16,reach:3.72,damage:4}
 };
@@ -1547,7 +1556,7 @@ function championInRange(){
 function spawn(kind,x,z,area){
   let {r,hp}=bestiary[kind];
   if(blocked(x,z,r)||actors.some(o=>o.hp>0&&hypot(x-o.x,z-o.z)<r+o.r)||hypot(x-hero.x,z-hero.z)<r+hero.r)return;
-  let o=unit(kind,x,z,r,Math.ceil(hp*(1+.06*(depth-1)+.44*pressure)));
+  let o=unit(kind,x,z,r,kind==='thief'?hero.max:Math.ceil(hp*difficulty.hpScale));
   o.area=area;o.a=toward(o,hero);o.home=pt(x,z);o.cool=rand()*.66;
   if(kind==='warden')boss=o;
   if(kind==='necromancer')o.graves=[];
@@ -1879,7 +1888,7 @@ function hurt(o,dmg,a,force=3,source='',trapKind){
   if(trap)o.trapCd=.88;
   let player=o===hero,impact=duel?duelPose(o):o;
   if(player&&!trap&&!periodic){
-    if(source!=='barrel'&&phase!=='duel')dmg+=Math.min(2,Math.floor(depth/5));
+    if(source!=='barrel'&&phase!=='duel')dmg+=difficulty.damageBonus;
     if(spellTime('shield')){
       dmg=Math.floor(dmg/2);force*=.5;
       ring(impact,1.18,0x8ebdff,.25,.74);fx('clang');
@@ -2820,7 +2829,10 @@ function availableOffer(o){
     (o.mod!=='arcane'||hero.maxMana)&&(o.mod!=='undead'||!hero.job.turnsUndead)
 }
 function shopStock(){
-  return shuffle(offers.filter(availableOffer)).slice(0,5)
+  let multiplier=1+.04*(depth-1);
+  let priced=o=>({...o,price:Math.round(o.price*multiplier)});
+  return {stock:shuffle(offers.filter(availableOffer)).slice(0,5).map(priced),
+    imbues:imbuements.filter(availableOffer).map(priced)}
 }
 function enchantSpell(h){
   if(h.job.name==='Rogue')return 'shield';
@@ -3162,7 +3174,7 @@ function armorClass(job,dex=job.dex){
 function duelStats(o){
   let job=o===hero?o.job:bestiary.thief,dex=o===hero?o.dexterity:job.dex;
   let initiative=Math.floor((dex-10)/2),ac=armorClass(job,dex);
-  if(o!==hero)return {initiative,ac,thac0:16,sides:6,count:1,damage:0};
+  if(o!==hero)return {level:difficulty.level,initiative,ac,thac0:16,sides:6,count:1,damage:difficulty.damageBonus};
   return {initiative,ac,thac0:20-(3+job.damage),sides:job.damage===2?8:6,count:job.weapon==='Greatsword'?2:1,
     damage:o.weaponDamage+Math.floor(o.sword/2)+Number(!!o.mods.imbue)+Math.floor(o.job.damage/2)}
 }
@@ -3197,7 +3209,7 @@ function settleDuel(){
   let d=duel;
   d.end=phaseTime;d.stage='end';d.won=d.foe.hp===1;
   if(d.won){
-    let pool=offers.filter(o=>o.mod&&availableOffer(o)&&!shrine.stock.includes(o));
+    let pool=offers.filter(o=>o.mod&&availableOffer(o)&&!shrine.stock.some(item=>item.mod===o.mod));
     let item=pool[Math.floor(rand()*pool.length)];
     if(item){
       equipItem(item);
@@ -3719,7 +3731,7 @@ function state(){
       purchases:h.purchases.map(p=>({name:p.offer.name,count:p.count,effect:purchaseEffect(p)})),
       selection:previewOffer()?.name??null,choice:shrine.choice?.name??null,lastPurchase:h.purchase&&{...h.purchase}},
     vault:{paid:vault.paid,guardianHP:vault.guard.hp,relic:vault.relic??null},
-    duel:duel&&{foeHp:duel.foe.hp,approach:duel.approach,heroTurn:duel.heroTurn,blows:duel.blows.map(b=>b.line),
+    duel:duel&&{foeHp:duel.foe.hp,foeMaxHp:duel.foe.max,thiefLevel:duel.thief.level,approach:duel.approach,heroTurn:duel.heroTurn,blows:duel.blows.map(b=>b.line),
       stage:duel.stage,round:duel.round,initiative:duel.initiative,heroAC:!duel.heroTurn&&check?check.ac:duel.hero.ac,thiefAC:duel.thief.ac,
       heroTHAC0:duel.heroTurn&&check?check.thac0:duel.hero.thac0,thiefTHAC0:duel.thief.thac0,needed:check?.needed,
       dice:duel.dice.map(d=>({sides:d.sides,hero:d.mine,x:d.x,y:d.y,z:d.z,value:duel.result?d.face.value:null})),
@@ -6554,10 +6566,9 @@ function drawLog(x,y,title,hunted){
     let {message,color,at}=events[i],top=Math.round((rows-1-row)*line);
     ctx.globalAlpha=clamp(row+1)*clamp(rows-row)*clamp(eventLife-age+at)*(1-.012*Math.max(0,row));
     let ink=logInk(color);
-    rect(7*s,top+2*s,s,line-4*s,ink);
-    ctx.save();ctx.translate(10*s,top+inset);
+    ctx.save();ctx.translate(7*s,top+inset);
     let coin=message.indexOf('GOLD'),units=message.length*6-(coin<0?0:15);
-    ctx.scale(Math.min(1,(w-17*s)/(units*s)),1);
+    ctx.scale(Math.min(1,(w-14*s)/(units*s)),1);
     function write(str,x){text(str,x,0,s,ink,false,1,null)}
     if(coin<0)write(message,0);
     else{
@@ -6602,7 +6613,8 @@ function drawDuel(){
   text(title,mid,y,2*s,d.end&&d.won?blue:ochre,true);
   for(let [i,unit] of [hero,o].entries()){
     let x=mid+(i?.245:-.245)*w,c=i?red:blue,ac=i?d.thief.ac:!d.heroTurn&&check?check.ac:d.hero.ac;
-    fitLine(unitName(unit)+' '+Math.ceil(unit.hp)+' HP  AC '+ac,x,y+18*s,s,.45*w,c);
+    let name=i?'THIEF LV '+d.thief.level:unitName(unit);
+    fitLine(name+' '+Math.ceil(unit.hp)+' HP  AC '+ac,x,y+18*s,s,.45*w,c);
     rect(x-.225*w,y+28*s,.45*w,3*s,'#4b3131');rect(x-.225*w,y+28*s,.45*w*unit.hp/unit.max,3*s,c)
   }
   panel(bottom-42*s,45*s);

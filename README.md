@@ -8,8 +8,10 @@ Leave the opening screen alone to watch a random hero descend, or click a portra
 
 The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends. Each of the twelve dungeon types has five possible names. The game picks one at random and announces it when you arrive.
 
+- Each run starts with **4-6 rooms** plus the optional vault. Floors gain one more regular room at depths **5, 10, 15**, and every five depths after that.
+- Enemy HP rises with depth and permanent weapon and light upgrades. Enemy level starts at the current depth, plus one level for every 2 maximum HP gained above the hero's starting health. Every five enemy levels add 1 damage to direct attacks. These bonuses are set when you enter a floor.
 - The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP and cures poison. The hero looks for a chance to drink when poisoned or at 60% health or below. A direct hit can interrupt the drink before it takes effect.
-- Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
+- Near the stairs, the hero may buy an upgrade or save gold. Shop prices, including weapon imbues, rise by **4% of the starting price per depth**, rounded to the nearest gold. A 25-gold potion costs 29 gold at depth 5. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
 - Necromancers raise fallen skeletons as unarmed skeletons at half health. They now revive them **25% faster**: about 1.18 seconds to cast and 1.24 seconds to recover. Kill the Necromancer to stop the revivals.
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
 - The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
@@ -42,6 +44,8 @@ Your first input takes control. For a single action like casting a spell, press 
 ## Thief duels
 
 When a thief ambushes you, the camera zooms in and a table appears in a puff of smoke. The hero and thief sit down and play out the duel automatically. The dice bounce across the table, and the face that lands on top determines each roll. Your dice are teal; the thief's are red. Each result stays on screen for at least two seconds.
+
+The thief starts with **the hero's maximum HP**, even if the hero is wounded. The duel panel shows the thief's level. The thief adds the same level bonus as other enemies to the 1d6 damage roll.
 
 Duels use AD&D's descending **Armor Class (AC)**: lower is harder to hit. **THAC0** means the roll needed to hit AC 0. A lower THAC0 makes attacking easier.
 
