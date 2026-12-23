@@ -197,10 +197,10 @@ const post=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{src:
     gl_FragColor=vec4(floor(c*60.+.5+.68*bayer)/60.,1.);
   }`});
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),post));
-let shopResolution=false;
+let closeResolution=false;
 function sizeWorld(){
-  shopResolution=phase==='shop';
-  const scale=shopResolution?Math.min(devicePixelRatio,1.5,1920/W,1200/H):Math.min(W<700?.75:.625,1280/W,810/H);
+  closeResolution=phase==='shop'||phase==='duel';
+  const scale=closeResolution?Math.min(devicePixelRatio,1.5,1920/W,1200/H):Math.min(W<700?.75:.625,1280/W,810/H);
   target.setSize(Math.ceil(W*scale),Math.ceil(H*scale));post.uniforms.res.value.set(target.width,target.height);
   // Run the depth-aware post pass once per scene pixel. CSS scales only the world canvas.
   renderer.setSize(target.width,target.height,false);
@@ -1286,7 +1286,7 @@ const bestiary={
   zombie:{r:.427,hp:6,speed:1.31,reach:1.51,range:1.79,wind:.67,attack:'claw',damage:2},
   zombieHeavy:{r:.54,hp:11,speed:1.21,reach:1.91,range:2.23,wind:.84,attack:'claw',damage:3,heavy:true},
   skeletonArcher:{r:.37,hp:4,speed:1.65,reach:8.4,range:10,wind:.89,attack:'arrow',damage:2},
-  necromancer:{r:.43,hp:7,speed:1.46,reach:8.2,range:9.4,wind:1.02,attack:'bolt',damage:2},
+  necromancer:{r:.43,hp:7,speed:1.46,reach:8.2,range:9.4,wind:1.02,attack:'bolt',damage:2,raiseSpeed:1.25},
   rat:{r:.324,hp:2.55,speed:3.52,reach:2.7,range:2.51,wind:.248,attack:'pounce',damage:1},
   ghost:{r:.39,hp:4.35,speed:1.84,reach:2.39,range:2.62,wind:.85,attack:'drain',damage:2},
   bat:{r:.29,hp:2.28,speed:3.18,reach:3.58,range:3.92,wind:.42,attack:'dive',damage:1},
@@ -1476,7 +1476,7 @@ const spellBook={
 const classes=[
   {name:'Rogue',hp:10,dex:14,mana:100,regen:5,damage:2,armor:0,gear:'Mail',cloak:0xb32e1c,weapon:'Sword',canImbue:true,
     skills:['detectTraps','shield']},
-  {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',dodgePenalty:2,dodgeRecovery:1.5,
+  {name:'Warrior',hp:16,dex:6,mana:0,regen:0,damage:4,armor:1,gear:'Plate',dodgePenalty:2,dodgeRecovery:1.5,drinkSpeed:.8,
     cloak:0x933928,weapon:'Greatsword',blockRecovery:2.5,skills:[]},
   {name:'Mage',female:true,hp:6,dex:9,mana:150,regen:15,damage:1,armor:0,gear:'None',cloak:0x65519f,weapon:'Dagger',ranged:'magicMissile',daggerRange:1.27,
     skills:['fireball','iceStorm','shield','magicMissile','chainBolt','frostNova','lifeDrain','smartBomb']},
@@ -1487,7 +1487,7 @@ const classes=[
 ];
 const potionCap=4,potionChance={monster:.025,chest:.65,barrel:.025,crate:.025};
 let castPortraits,chooser=null;
-const barrelRadius=2.45,potionTime=1.55,sipDuration=1.08;
+const barrelRadius=2.45,potionTime=1.55;
 function restart(selection){
   depth=1;slain=gold=runTime=noticeTime=pause=shake=0;phase='play';mode='attract';rand=rng(runSeed);
   events.length=0;
@@ -1496,7 +1496,7 @@ function restart(selection){
   if(job.blockRecovery)u.lightColor.value.set(.58,.81,1);
   else u.lightColor.value.set(1,job.turnsUndead?.68:.53,job.turnsUndead?.22:.194);
   hero=Object.assign(unit('hero',0,0,.38,job.hp),{job,skin:castPortraits[index].skin,pots:1,sword:0,torch:0,combo:0,chain:0,rollCd:0,drink:0,step:0,
-    mana:job.mana,maxMana:job.mana,manaRegen:job.regen,shieldUntil:0,bombReadyAt:0,mods:{},scrolls:{},purchases:[],weaponDamage:0,weaponCrit:0,
+    mana:job.mana,maxMana:job.mana,manaRegen:job.regen,sipDuration:1.08/(job.drinkSpeed??1),shieldUntil:0,bombReadyAt:0,mods:{},scrolls:{},purchases:[],weaponDamage:0,weaponCrit:0,
     spellCost:{...Object.fromEntries(job.skills.map(k=>[k,spellBook[k].cost])),...job.costs},
     casts:Object.fromEntries(job.skills.map(k=>[k,0])),lastSpell:null,dexterity:job.dex,crits:0,critChance:.16,ferry:'none'});
   makeLevel();phase='intro';goal='Choose class';spellButtons.length=0;
@@ -1673,19 +1673,19 @@ function hurt(o,dmg,a,force=3,source='',trapKind){
   let trap=source==='trap',ice=source==='ice',crit=source==='crit',rot=source==='rot',periodic=!!ailments[source]?.interval;
   if(o.hp<=0||(!periodic&&o.ifr>0)||trap&&o.trapCd>0)return false;
   if(trap)o.trapCd=.88;
-  let player=o===hero;
+  let player=o===hero,impact=duel?duelPose(o):o;
   if(player&&!trap&&!periodic){
-    if(source!=='barrel')dmg+=Math.min(2,Math.floor(depth/5));
+    if(source!=='barrel'&&phase!=='duel')dmg+=Math.min(2,Math.floor(depth/5));
     if(spellTime('shield')){
       dmg=Math.floor(dmg/2);force*=.5;
-      ring(o,1.18,0x8ebdff,.25,.74);fx('clang');
+      ring(impact,1.18,0x8ebdff,.25,.74);fx('clang');
       if(!dmg)return false
     }
   }
   dmg=Math.max(1,Math.round(dmg));
   if(player){
     dmg-=(source==='poison'?0:o.job.armor)+Number(!!o.scrolls.resilience);
-    if(dmg<=0){burst(o.x,1,o.z,5,steel,.46);fx('clang');return false}
+    if(dmg<=0){burst(impact.x,1,impact.z,5,steel,.46);fx('clang');return false}
   }
   if(ice&&o.kind==='hound')dmg*=2;
   if(o.kind==='brute'||!player&&bestiary[o.kind].heavy)force*=.53;
@@ -1714,7 +1714,7 @@ function hurt(o,dmg,a,force=3,source='',trapKind){
       damage:dmg,player,crit,ice,rot,trapKind:player?trapKind:null,side:o.id%2?1:-1});
     shake=Math.max(shake,player?.145:crit?.13:ice?.034:.082);pause=Math.max(pause,player||crit?.079:ice?.018:.048);
     if(source!=='smartBomb')fx(player?'hurt':crit?'crit':ice?'frost':'hit');
-    burst(o.x,o.r*1.8,o.z,ice?5:crit?17:10,rot?0xb7d958:crit?0xffdf71:ice||o.kind==='ghost'?0xa0def7:0xffc261);
+    burst(impact.x,duel?1.2:o.r*1.8,impact.z,ice?5:crit?17:10,rot?0xb7d958:crit?0xffdf71:ice||o.kind==='ghost'?0xa0def7:0xffc261);
     if(!player)progress()
   }
   if(player&&phase!=='duel')checkHealingScroll();
@@ -2024,7 +2024,8 @@ function blockAttack(angle,attack){
   if(!canBlock(angle,attack))return false;
   let h=hero;
   h.block=h.job.blockRecovery;
-  burst(h.x+.74*sin(angle),1.1,h.z+.74*cos(angle),12,0xb8efff,.68);
+  let p=duel?tablePoint(duel.center,0,-1.07):pt(h.x+.74*sin(angle),h.z+.74*cos(angle));
+  burst(p.x,duel?1.46:1.1,p.z,12,0xb8efff,.68);
   hitLabels.push({x:h.x,z:h.z,y:2.12,at:age,blocked:true,side:0});
   logEvent('SHIELD BLOCK','#9bddff');fx('clang');
   return true
@@ -2060,7 +2061,7 @@ function potionPlan(){
     let margin=10;
     for(let o of foes){
       let spec=bestiary[o.kind],distance=dist(o,p);
-      let range=spec.attack==='arrow'||spec.attack==='bolt'?spec.reach:spec.reach+spec.speed*sipDuration*(1+.34*pressure);
+      let range=spec.attack==='arrow'||spec.attack==='bolt'?spec.reach:spec.reach+spec.speed*h.sipDuration*(1+.34*pressure);
       margin=Math.min(margin,clear(o,p,.13)?distance-range:distance-.8)
     }
     for(let bolt of bolts)if(!bolt.friendly&&!bolt.avoided){
@@ -2092,7 +2093,8 @@ function interruptPotion(){
 function finishSip(dt){
   let h=hero;
   if(!h.sip)return;
-  if(h.sip>.59&&h.sip-dt<=.59)fx('sip');
+  let gulp=h.sipDuration*.55;
+  if(h.sip>gulp&&h.sip-dt<=gulp)fx('sip');
   h.sip=Math.max(0,h.sip-dt);
   if(h.sip)return;
   let before=h.hp;
@@ -2109,7 +2111,7 @@ function play(cmd,dt){
   let manual=mode==='player'&&(cmd.move!=null||cmd.dodge||cmd.attack||cmd.spell);
   if(h.sip&&manual)interruptPotion();
   if(wantsPotion()&&(cmd.potion||mode==='player'&&!manual)&&!h.roll&&!h.sidestep&&!h.evade&&!h.swing&&!h.cast&&!h.draw){
-    h.sip=sipDuration;h.chain=h.gait=0;goal='Drink potion'
+    h.sip=h.sipDuration;h.chain=h.gait=0;goal='Drink potion'
   }
   if(h.sip){h.a+=delta(yaw+.67,h.a)*dt*10;return}
   if(cmd.dodge&&!h.rollCd&&(!h.swing||h.swing<h.duration*.51)){
@@ -2175,7 +2177,7 @@ function raiseSkeleton(o){
 function attackEnemy(o){
   let d=dist(o,hero),dif=abs(delta(toward(o,hero),o.a)),drain=o.attack==='drain',smash=o.attack==='smash';
   o.wave=.34;o.cool=o===boss?(o.enraged?.67:.97):o===hunter?.92:.88+rand()*.62;
-  if(o.attack==='raise'){raiseSkeleton(o);o.cool=1.55;return}
+  if(o.attack==='raise'){raiseSkeleton(o);o.cool=1.55/bestiary.necromancer.raiseSpeed;return}
   if(o.attack==='volley'){
     for(let a of o.volley)bolts.push({x:o.x,z:o.z,a,life:o.range/7,speed:7,damage:2});
     o.cool=o.enraged?1.21:1.72;fx('bolt');return
@@ -2288,7 +2290,7 @@ function enemy(o,dt){
   let a=toward(o,h);
   o.a+=delta(a,o.a)*Math.min(1,dt*11);
   if(o.graves?.length&&!o.cool){
-    o.attack='raise';o.a=toward(o,o.graves[0]);o.wind=o.windTotal=1.48;
+    o.attack='raise';o.a=toward(o,o.graves[0]);o.wind=o.windTotal=1.48/spec.raiseSpeed;
     logEvent('NECROMANCER IS RAISING THE DEAD!',inks.g);fx('summon');return
   }
   if(!o.cool&&d<(o===boss?8.8:spec.reach)&&clear(o,h)){
@@ -2712,6 +2714,95 @@ function openChest(c){
   if(c.key){key=true;note('KEY FOUND');logEvent('UNLOCKS THE STAIR DOOR',ochre);fx('key')}
   else if(roll>=1-scrollChance)findScroll(c)
 }
+const tableTop=.88,rollTime=.84,dieRadius=.215,dieShapes=new Map(),upAxis=new T.Vector3(0,1,0);
+function tablePoint(c,x,z){return pt(c.x+x*sz+z*sx,c.z-x*sx+z*sz)}
+function duelCenter(h,o){
+  let mid=pt((h.x+o.x)/2,(h.z+o.z)/2),best=mid,score=Infinity;
+  for(let x=-thiefRoom.w+2;x<thiefRoom.w-1;x+=.8)for(let z=-thiefRoom.d+2;z<thiefRoom.d-1;z+=.8){
+    let c=pt(thiefRoom.x+x,thiefRoom.z+z),cost=dist(c,mid);
+    if(cost>=score)continue;
+    for(let dx of [-1.64,0,1.64]){
+      let p=tablePoint(c,dx,0),front=tablePoint(c,dx,1.76);
+      if(blocked(p.x,p.z,1.18))cost+=12;
+      if(blocked(front.x,front.z,.91))cost+=5
+    }
+    if(cost<score){score=cost;best=c}
+  }
+  return best
+}
+function dieShape(sides){
+  if(dieShapes.has(sides))return dieShapes.get(sides);
+  let geometry=sides===20?new T.IcosahedronGeometry(1):sides===8?new T.OctahedronGeometry(1):new T.BoxGeometry(1,1,1);
+  let pos=geometry.attributes.position,faces=[],vertices=[],next=1;
+  for(let i=0;i<pos.count;i+=sides===6?4:3){
+    let corners=(sides===6?[1,0,2,3]:[0,1,2]).map(j=>new T.Vector3().fromBufferAttribute(pos,i+j).normalize());
+    let center=corners.reduce((p,v)=>p.add(v),new T.Vector3()).divideScalar(corners.length);
+    let normal=center.clone().normalize(),up=corners[0].clone().sub(center);
+    if(sides===6)up.add(corners[1]).sub(center);
+    up.normalize();
+    let right=new T.Vector3().crossVectors(up,normal);
+    let opposite=faces.find(f=>f.normal.dot(normal)<-.99);
+    faces.push({corners,normal,center,up,right,value:opposite?sides+1-opposite.value:next++});
+    for(let v of corners)if(!vertices.some(p=>p.distanceToSquared(v)<.0001))vertices.push(v)
+  }
+  geometry.dispose();
+  let shape={faces,vertices};dieShapes.set(sides,shape);return shape
+}
+function tossDie(sides,mine,i,n){
+  let side=mine?-1:1,angle=rand()*TAU,axis=new T.Vector3(cos(angle),rand()-.5,sin(angle)).normalize();
+  return {sides,mine,shape:dieShape(sides),axis,spin:16+rand()*14,
+    q:new T.Quaternion().setFromEuler(new T.Euler(rand()*TAU,Math.asin(2*rand()-1),rand()*TAU)),
+    x:side*(1-.41*Math.floor(i/2)),z:(i%2?1:-1)*(n>1?.32:.21)+rand()*.15,
+    y:.4+rand()*.19,vy:1.7+rand()*2,vx:-side*(1.8+rand()*2.35),vz:rand()*2.8-1.4}
+}
+function rollDice(d,dt){
+  let tmp=new T.Vector3(),rot=new T.Quaternion();
+  for(let die of d.dice){
+    let {q,shape}=die;
+    if(d.beat<.65){
+      die.vy-=18*dt;die.y+=die.vy*dt;
+      die.x+=die.vx*dt;die.z+=die.vz*dt;
+      q.premultiply(rot.setFromAxisAngle(die.axis,die.spin*dt)).normalize()
+    }else{
+      // Settle onto the nearest stable face. The upward face determines the roll.
+      if(!die.rest){
+        let best=-Infinity;
+        for(let f of shape.faces){
+          let y=tmp.copy(f.normal).applyQuaternion(q).y;
+          if(y>best){best=y;die.face=f}
+        }
+        die.rest=rot.setFromUnitVectors(tmp.copy(die.face.normal).applyQuaternion(q),upAxis).clone().multiply(q)
+      }
+      q.slerp(die.rest,clamp(dt/Math.max(dt,rollTime-d.beat+dt)))
+    }
+    let floor=0;
+    for(let v of shape.vertices)floor=Math.max(floor,-tmp.copy(v).applyQuaternion(q).y*dieRadius);
+    if(die.y<=floor||die.rest){
+      if(die.vy<-.82)fx('dice');
+      die.y=floor;die.vy=die.rest?0:abs(die.vy)*.38;die.spin*=.82;die.vx*=.84;die.vz*=.84
+    }
+  }
+  for(let i=0;i<d.dice.length;i++){
+    let a=d.dice[i];
+    for(let b of d.dice.slice(i+1)){
+      let dx=b.x-a.x,dz=b.z-a.z,len=hypot(dx,dz)||.001;
+      if(len>=2*dieRadius||abs(a.y-b.y)>dieRadius*1.6)continue;
+      dx/=len;dz/=len;
+      let step=dieRadius-len/2,k=.8*Math.max(0,(a.vx-b.vx)*dx+(a.vz-b.vz)*dz);
+      a.x-=dx*step;a.z-=dz*step;b.x+=dx*step;b.z+=dz*step;
+      a.vx-=dx*k;a.vz-=dz*k;b.vx+=dx*k;b.vz+=dz*k;
+      if(k>1)fx('dice')
+    }
+    if(abs(a.x)>.99){a.x=clamp(a.x,-.99,.99);a.vx*=-.58}
+    if(abs(a.z)>.6){a.z=clamp(a.z,-.6,.6);a.vz*=-.58}
+  }
+}
+function duelStats(o){
+  if(o!==hero)return {initiative:2,ac:14,attack:4,sides:6,count:1,damage:0};
+  let dex=Math.floor((o.dexterity-10)/2),armor={'Plate':8,'Chain Mail':4,'Mail':3,'None':0}[o.job.gear];
+  return {initiative:dex,ac:10+dex+armor,attack:3+o.job.damage,sides:o.job.damage===2?8:6,count:o.job.gear==='Plate'?2:1,
+    damage:o.weaponDamage+Math.floor(o.sword/2)+Number(!!o.mods.imbue)+Math.floor(o.job.damage/2)}
+}
 function thiefAmbush(){
   let h=hero;
   if(!thiefRoom||areaAt(h.x,h.z)!==thiefRoom||gold<5||h.hp<=1||magic.length||bolts.length||
@@ -2722,10 +2813,11 @@ function thiefAmbush(){
     if(areaAt(p.x,p.z)!==thiefRoom||!clear(h,p,.36))continue;
     let o=spawn('thief',p.x,p.z,thiefRoom.id);
     if(!o)continue;
-    o.alert=o.running=true;o.attack='stab';o.range=1.81;
-    duel={foe:o,dagger:h.dagger,heroTurn:rand()<.5,blows:[],beat:0,approach:true};
+    o.alert=true;
+    duel={foe:o,center:duelCenter(h,o),hero:duelStats(h),thief:duelStats(o),stage:'approach',
+      heroTurn:null,blows:[],dice:[],beat:0,approach:true,round:1};
     thiefRoom=null;phase='duel';phaseTime=noticeTime=0;goal='Thief ambush';
-    h.a=a;h.kx=h.kz=h.gait=h.chain=0;h.running=false;h.dagger=!!h.job.ranged;
+    h.a=a;h.kx=h.kz=h.gait=h.chain=h.ifr=0;h.running=false;
     requested={};spellButtons.length=0;logEvent('THIEF AMBUSH!  DUEL TO 1 HP',ochre);
     ring(o,1.34,0xffbf44,.57);fx('thief');return true
   }
@@ -2733,7 +2825,7 @@ function thiefAmbush(){
 }
 function settleDuel(){
   let d=duel;
-  d.end=phaseTime;d.won=d.foe.hp===1;
+  d.end=phaseTime;d.stage='end';d.won=d.foe.hp===1;
   if(d.won){
     let pool=offers.filter(o=>o.mod&&availableOffer(o)&&!shrine.stock.includes(o));
     let item=pool[Math.floor(rand()*pool.length)];
@@ -2747,61 +2839,92 @@ function settleDuel(){
     }
     recordItem(item??d.item,d.item.note);
     goal='Won '+d.item.name;logEvent('TOOK '+d.item.name,ochre);logEvent(d.item.note,inks.g);
-    burst(hero.x,1.28,hero.z,19,0xffd35c,.68);fx('chest')
+    let p=duelPose(hero);
+    burst(p.x,1.28,p.z,19,0xffd35c,.68);fx('chest')
   }else{
     d.stolen=Math.ceil(gold*.2);gold-=d.stolen;goal='Robbed';
     logEvent('THIEF STOLE '+d.stolen+' GOLD','#ff8661');fx('thief');checkHealingScroll()
   }
 }
-function duelStrike(){
-  let d=duel,h=hero,mine=d.heroTurn,from=mine?h:d.foe,to=mine?d.foe:h,hp=to.hp;
-  let parry=!mine&&(d.dodge||rand()<h.dexterity*.014);
-  let crit=mine&&rand()<h.critChance;
-  let damage=mine?(Math.max(3,bladeDamage(h))+h.weaponDamage+Number(!!h.mods.imbue)+Number(d.attack))*(crit?2:1):rand()<.5?2:3;
-  if(parry){
-    burst(h.x,1.1,h.z,12,0xffdc77);fx('clang');pause=.067
-  }else if(mine||!blockAttack(toward(h,from),from.attack))hurt(to,damage,from.a,0,crit?'crit':'duel');
-  if(crit)h.crits++;
-  let line=hp===to.hp?unitName(to)+(parry?' PARRIES':' BLOCKS'):
-    unitName(from)+(crit?' CRIT ':' HITS ')+(hp-to.hp)+' DMG';
-  d.blows.push({line,mine:hp===to.hp?!mine:mine});
-  if(to.hp===1)settleDuel()
+function signed(n){return n<0?' - '+abs(n):' + '+n}
+function beginRoll(d,stage){
+  d.stage=stage;d.beat=0;d.result=d.math=d.next=null;d.boost=false;
+  if(stage==='initiative')d.dice=[tossDie(20,true,0,1),tossDie(20,false,1,1)];
+  else{
+    let stats=d.heroTurn?d.hero:d.thief,damage=stage==='damage';
+    if(stage==='attack')d.critical=false;
+    let n=damage?stats.count*(d.critical?2:1):1;
+    d.dice=Array.from({length:n},(_,i)=>tossDie(damage?stats.sides:20,d.heroTurn,i,n))
+  }
+}
+function resolveRoll(d){
+  let values=d.dice.map(die=>die.face.value),roll=values[0],mine=d.heroTurn;
+  if(d.stage==='initiative'){
+    let a=roll+d.hero.initiative,b=values[1]+d.thief.initiative;
+    d.initiative=[a,b];
+    if(a===b&&d.hero.initiative===d.thief.initiative){d.result='TIED. ROLL AGAIN';d.next='initiative';return}
+    d.first=d.heroTurn=a===b?d.hero.initiative>d.thief.initiative:a>b;
+    d.result=(d.heroTurn?unitName(hero):'THIEF')+' GOES FIRST';d.next='attack';return
+  }
+  let stats=mine?d.hero:d.thief,defense=mine?d.thief:d.hero,target=mine?d.foe:hero;
+  if(d.stage==='damage'){
+    let bonus=stats.damage*(d.critical?2:1),damage=values.reduce((a,b)=>a+b)+bonus,hp=target.hp;
+    // Dice animations outlast the normal shield cooldown. Allow one round to recover.
+    let blocked=!mine&&d.lastBlock!==d.round-1&&blockAttack(toward(hero,d.foe),'stab');
+    if(blocked)d.lastBlock=d.round;
+    else hurt(target,damage,0,0,d.critical?'crit':'duel');
+    if(d.critical&&mine)hero.crits++;
+    d.math=values.length===1&&!bonus?'D'+stats.sides+': '+damage:values.join(' + ')+(bonus?signed(bonus):'')+' = '+damage;
+    d.result=blocked?'SHIELD BLOCK!':unitName(target)+(target.hp===hp?' BLOCKS':' LOSES '+(hp-target.hp)+' HP');
+    d.blows.push({line:d.result,mine});
+    if(target.hp===1){settleDuel();return}
+  }else{
+    let bonus=stats.attack+(mine&&d.boost?2:0),ac=defense.ac+(!mine&&d.boost?2:0);
+    let hit=roll===20||roll!==1&&roll+bonus>=ac;
+    d.math=roll+signed(bonus)+' = '+(roll+bonus)+' VS AC '+ac;
+    if(d.stage==='confirm'){
+      d.critical=hit;d.result=hit?'CRITICAL HIT!':'NORMAL HIT';d.next='damage';return
+    }
+    if(hit){
+      let threat=roll===20;
+      d.result=threat?'NATURAL 20! CONFIRM CRIT':'HIT!';d.next=threat?'confirm':'damage';return
+    }
+    d.result=roll===1?'NATURAL 1! MISS':'MISS';
+    d.blows.push({line:unitName(mine?hero:d.foe)+' MISSES',mine});fx('clang')
+  }
+  d.next='turn'
 }
 function updateDuel(dt){
   let d=duel,h=hero,o=d.foe;
   clock+=dt;phaseTime+=dt;timers(h,dt);timers(o,dt);loot(dt);
-  h.swing=Math.max(0,h.swing-dt);
   if(d.end){
-    let t=phaseTime-d.end;
-    if(t>.54){o.a=h.a;walk(o,o.a,5.2,dt)}
-    if(t>1.72){
-      actors.splice(actors.indexOf(o),1);h.dagger=d.dagger;h.swing=h.chain=0;h.ifr=.87;
+    if(phaseTime-d.end>3.55){
+      actors.splice(actors.indexOf(o),1);h.ifr=.87;
       duel=null;phase='play';phaseTime=0;requested={};resetBrain();goal=mode==='player'?'Player':'Explore'
     }
     return
   }
   if(d.approach){
-    let gap=dist(o,h)-1.53;
-    if(gap>.015&&phaseTime<.83){walk(o,o.a,Math.min(bestiary.thief.speed,gap/dt),dt);return}
-    o.gait=0;
-    if(phaseTime<.76)return;
-    d.approach=false;goal='Duel to 1 HP'
-  }
-  if(!d.beat){
-    d.dodge=d.attack=false;
-    if(d.heroTurn){
-      h.combo=1+(Math.floor(d.blows.length/2)%3);h.swing=h.duration=.61;fx(h.job.turnsUndead?'mace':'sword')
-    }else{o.wind=o.windTotal=.29;fx('sword')}
-  }
-  if(mode==='player'){
-    let cmd=playerCommand();d.dodge||=!!cmd.dodge;d.attack||=!!cmd.attack
-  }
-  if(d.beat<.29&&d.beat+dt>=.29){
-    if(!d.heroTurn)o.wave=.34;
-    duelStrike()
+    if(phaseTime-dt<.19&&phaseTime>=.19)fx('summon');
+    if(phaseTime>=1.25){d.approach=false;goal='Duel to 1 HP';beginRoll(d,'initiative')}
+    return
   }
   d.beat+=dt;
-  if(d.beat>=.64){d.beat=0;d.heroTurn=!d.heroTurn}
+  if(mode==='player'){
+    let cmd=playerCommand();
+    if(!d.result&&(d.stage==='attack'||d.stage==='confirm'))d.boost||=!!(d.heroTurn?cmd.attack:cmd.dodge)
+  }
+  if(!d.result){
+    rollDice(d,dt);
+    if(d.beat>=rollTime)resolveRoll(d)
+  }else if(d.beat>rollTime+(d.stage==='initiative'?1.34:.84)){
+    if(d.next==='turn'){
+      d.heroTurn=!d.heroTurn;
+      if(d.heroTurn===d.first)d.round++;
+      d.next='attack'
+    }
+    beginRoll(d,d.next)
+  }
 }
 function loot(dt){
   for(let p of [...drops,...chips]){
@@ -3070,7 +3193,7 @@ addEventListener('keydown',e=>{
       moveChoice(Number(e.code==='ArrowRight')-Number(e.code==='ArrowLeft'),Number(e.code==='ArrowDown')-Number(e.code==='ArrowUp'));return
     }
   }
-  if(!reclaim()){held={code:e.code,since:lastInput};return}
+  if(!reclaim()&&!duel){held={code:e.code,since:lastInput};return}
   if(held?.code===e.code)return;
   keys.add(e.code);
   if(!e.repeat){
@@ -3099,7 +3222,7 @@ addEventListener('pointerdown',e=>{
     if(i>=0){chooseImbue(i);return}
   }
   let ready=reclaim();if(e.target===soundButton)return;
-  if(!ready)return;
+  if(!ready&&!duel)return;
   let button=spellButtons.find(b=>e.clientX>=b.x&&e.clientX<b.x+b.w&&e.clientY>=b.y&&e.clientY<b.y+b.h);
   if(button)requestSpell(button.kind);
   else touch={x:e.clientX,y:e.clientY,id:e.pointerId}
@@ -3113,7 +3236,12 @@ addEventListener('pointermove',e=>{
   }
 });
 function release(e){
-  if(touch?.id===e.pointerId){if(touch.move==null)requested.attack=true;touch=null}
+  if(touch?.id!==e.pointerId)return;
+  if(touch.move==null){
+    if(duel&&!duel.heroTurn)requested.dodge=true;
+    else requested.attack=true
+  }
+  touch=null
 }
 addEventListener('pointerup',release);addEventListener('pointercancel',()=>touch=null);
 function poll(){
@@ -3152,7 +3280,7 @@ function poll(){
     if(move!=null||attack||dodge||spell){
       if(pad.ignore)return;
       let ready=reclaim();
-      if(!ready)pad.ignore=true;
+      if(!ready&&!duel)pad.ignore=true;
       if(!pad.ignore){
         if(dodge&&!pad.down)requested.dodge=true;
         if(spell&&spell!==pad.spell)requestSpell(spell);
@@ -3205,6 +3333,9 @@ function state(){
       selection:previewOffer()?.name??null,choice:shrine.choice?.name??null,lastPurchase:h.purchase&&{...h.purchase}},
     vault:{paid:vault.paid,guardianHP:vault.guard.hp,relic:vault.relic??null},
     duel:duel&&{foeHp:duel.foe.hp,approach:duel.approach,heroTurn:duel.heroTurn,blows:duel.blows.map(b=>b.line),
+      stage:duel.stage,round:duel.round,initiative:duel.initiative,heroAC:duel.hero.ac,thiefAC:duel.thief.ac,
+      dice:duel.dice.map(d=>({sides:d.sides,hero:d.mine,x:d.x,y:d.y,z:d.z,value:duel.result?d.face.value:null})),
+      math:duel.math,result:duel.result,critical:duel.critical,
       won:duel.won,item:duel.item?.name,stolen:duel.stolen},
     selecting:chooser?classes[chooser.index].name:null,theme:theme.name,
     seed:runSeed,levelSeed,layout:areas.map(a=>({x:a.x,z:a.z,w:a.w,d:a.d,room:a.room,revealed:a.revealed,links:[...a.links],key:!!a.key,exit:!!a.exit,vault:!!a.vault})),
@@ -3253,7 +3384,7 @@ function update(dt){
   if(hitLabels.length)hitLabels=hitLabels.filter(p=>age-p.at<hitLifetime(p));
   // Only the duelists advance. Traps, spells and status clocks wait outside the duel.
   if(phase==='duel'){
-    if(pause>0)pause-=dt;else updateDuel(dt*.56);
+    if(pause>0)pause-=dt;else updateDuel(dt);
     return
   }
   // Damage over time runs independently of hit pauses.
@@ -3400,6 +3531,7 @@ function fx(name){
     case 'break':noise(1450,160,.255,.39);tone(196,56,.21,.16,'triangle');break;
     case 'mana':tone(664,1194,.27,.089);tone(1120,1760,.245,.066,'sine',.088);break;
     case 'summon':noise(230,1450,.59,.29);tone(330,988,.53,.091);tone(1318,1321,.62,.055,'sine',.23);break;
+    case 'dice':noise(2260,518,.044,.078);tone(630,168,.058,.085,'triangle');break;
     case 'thief':
       for(let i=0;i<5;i++)tone(1397*.84**i,1050*.84**i,.31,.108,'triangle',i*.085);
       noise(2860,187,.42,.21);break;
@@ -3523,10 +3655,10 @@ function sword(p,a,pitch,len,c,goldEdge=false){
   }
   oval(...point(-.208),.07,.066,.07,brass,2,5)
 }
-function boots(o,bone=false){
+function boots(o,bone=false,sit=0){
   for(let s of [-1,1]){
     let step=sin(o.walk)*o.gait*s*(o.running?1.33:1),h=Math.max(0,cos(o.walk)*s)*o.gait*(o.running?.239:.172);
-    let knee=[s*.16,.405+h*.65,.087+.127*step],ankle=[s*.169,.154+h,step*.258];
+    let knee=[s*.16,.405+h*.65+.3*sit,.087+.127*step+.37*sit],ankle=[s*.169,.154+h+.23*sit,step*.258+.42*sit];
     rod([s*.133,.73,0],knee,bone?.066:.133,bone?ivory:0x4b3840,3,6);
     rod(knee,ankle,bone?.055:.111,bone?ivory:hide,3,6);
     oval(...knee,bone?.095:.137,.112,.119,bone?0xb6a689:mail,bone?3:2,6);
@@ -3626,11 +3758,14 @@ function drawHero(returnY=null){
     shopping&&shrine.saved?ease((phaseTime-shrine.ponderTime)/.24)*ease((shrine.shopTime-phaseTime-.46)/.48):0;
   let bend=lean*1.02+heave*.58;
   let warrior=h.job.name==='Warrior',mage=h.job.name==='Mage',archer=h.job.ranged==='arrow',cleric=h.job.turnsUndead,cloak=h.job.cloak;
-  let sip=h.sip?1-h.sip/sipDuration:0,raise=ease(sip/.36)*ease((1-sip)/.21);
+  let sip=h.sip?1-h.sip/h.sipDuration:0,raise=ease(sip/.36)*ease((1-sip)/.21);
   let tip=ease((sip-.23)/.26)*ease((.92-sip)/.16);
   let bowReady=archer&&!h.dagger&&!shopping&&!atWell&&!h.cast&&!h.sip,draw=h.draw?clamp((.58-h.draw)/.33):0;
   let start=B.used;
-  B.pose(h.x,y,h.z,a);B.flash=h.flash>.029;boots(h);
+  let seated=duel&&duelPose(h);
+  if(seated)B.pose(seated.x,seated.y,seated.z,seated.a);
+  else B.pose(h.x,y,h.z,a);
+  B.flash=h.flash>.029;boots(h,false,seated?.sit);
   let torso=B.used;
   let z=-hit+(h.running?.173:.086)*h.gait,swish=.082*t+.12*sin(f*PI)-.31*side*sin((h.stepAngle??a)-a),lift=sin(f*PI)*.11;
   if(cleric)whiteCape(h,s,z,swish,cloak);
@@ -3705,7 +3840,9 @@ function drawHero(returnY=null){
       box(d*.118,head-.002,z+.381,.047,.041,.015,cleric?0xffca64:mage?0x8fdaff:0xa5ea87,4);
       if(mage)rod([d*.252,head-.065,z-.087],[d*.31,head-.617,z-.341],.144,hair,3,7,.055)
     }
-    box(0,head-.143,z+.335,.104,.031,.022,0x9d4343,3);
+    if(seated?.win&&seated.cheer>.5){
+      for(let d of [-1,1])rod([0,head-.165,z+.357],[d*.084,head-.124,z+.345],.021,0x9d4343,3)
+    }else box(0,head-.143,z+.335,.104,.031,.022,0x9d4343,3);
     if(mage){
       cyl(0,head+.186,z,.567,.079,cloak,3,11,.465);
       cyl(0,head+.244,z,.394,.103,hem,2,9,.361);
@@ -3737,6 +3874,11 @@ function drawHero(returnY=null){
     box(0,head-.165,z+.323,.361,.114,.126,tint(cloak,.86),3);
   }
   if(sick)sickFace(head,z,heave);
+  if(seated){
+    duelArms(seated,h,s);B.flash=false;
+    let p=tablePoint(duel.center,0,-1.07);
+    torchPos=[p.x,1.86,p.z];light.position.set(...torchPos);return
+  }
   if(sick||no||tip)rotation(headStart,h,head,sick?-.46:tip?-.42*tip:-.21*no,1);
   if(shopping||no)B.pose(h.x,y,h.z,a);
   let cast=h.cast?sin(PI*h.cast/.42):0;
@@ -4128,10 +4270,127 @@ function drawHunter(o){
     }
   }
 }
+function duelView(){
+  return ease(phaseTime/.93)*(duel.end?1-ease((phaseTime-duel.end-2.62)/.93):1)
+}
+function duelPose(o){
+  let d=duel,mine=o===hero,side=mine?-1:1,t=d.end?phaseTime-d.end:0;
+  let enter=duelView(),stand=ease((t-.24)/.46),sit=ease((phaseTime-.34)/.56)*(1-stand);
+  let win=mine===d.won,cheer=stand*enter,hop=win?cheer*.23*abs(sin((t-.24)*5.7)):0;
+  let p=tablePoint(d.center,side*(1.77+.12*stand),-.06+.23*stand);
+  let a=yaw-side*(1.34-(win?.91:.44)*cheer);
+  if(!win)a+=cheer*.21*sin(t*21);
+  return {x:mix(o.x,p.x,enter),z:mix(o.z,p.z,enter),a:o.a+delta(a,o.a)*enter,
+    y:hop-.23*sit,sit,cheer,win,t,side}
+}
+function duelArms(p,o,bob){
+  let d=duel,throwing=!d.end&&!d.approach&&(d.stage==='initiative'||d.heroTurn===(o===hero));
+  let flick=throwing?sin(PI*clamp(d.beat/.42)):0;
+  for(let s of [-1,1]){
+    let wave=sin(p.t*12+s),throwHand=s===p.side?flick:0;
+    let shoulder=[s*.32,1.14+bob,0],elbow=[s*.49,.92+.16*p.sit,.27],hand=[s*.42,.81+.41*p.sit,.32+.29*p.sit];
+    elbow[1]+=.24*throwHand;hand[1]+=.39*throwHand;hand[2]+=.29*throwHand;
+    let raised=p.win?[s*(.8+.107*wave),2.28+.11*wave,.18]:[s*.43,1.02+.54*abs(sin(p.t*6.4)),.61];
+    for(let i=0;i<3;i++){
+      hand[i]=mix(hand[i],raised[i],p.cheer);
+      elbow[i]=mix(elbow[i],[s*.68,p.win?1.65:.88+.12*wave,.13][i],p.cheer)
+    }
+    rod(shoulder,elbow,.133,o===hero?hide:0x314552,3,7,.111);
+    rod(elbow,hand,.117,o===hero?steel:0x443438,2,7,.096);
+    oval(...hand,.138,.147,.14,hide,3,7);
+    if(p.win&&p.cheer>.4)for(let j=-1;j<=1;j++){
+      rod(hand,[hand[0]+j*.093,hand[1]+.223-.028*abs(j),hand[2]],.041,hide,3)
+    }
+  }
+}
+function tableDie(die){
+  let {x,y,z,q,shape,mine}=die,base=mine?0x137981:0xb4332a;
+  let pos=v=>[x+v.x*dieRadius,tableTop+y+v.y*dieRadius,z+v.z*dieRadius];
+  for(let f of shape.faces){
+    let n=f.normal.clone().applyQuaternion(q),facing=n.y*tilt+n.z*cos(elev);
+    if(facing<=0)continue;
+    let v=f.corners.map(p=>p.clone().applyQuaternion(q)),c=f.center.clone().applyQuaternion(q);
+    let face=(points,color)=>quad(points[0],points[1],points[2],points[3],color,3);
+    face(v.map(pos),mine?0x86c7ba:0xe99561);
+    face(v.map(p=>pos(p.lerp(c,.072).addScaledVector(n,.008))),base);
+    if(facing<.17)continue;
+    let label=String(f.value),unit=die.sides===6?.104:die.sides===8?.081:label.length===1?.065:.049;
+    let u=f.right.clone().applyQuaternion(q).multiplyScalar(unit),w=f.up.clone().applyQuaternion(q).multiplyScalar(unit);
+    c.addScaledVector(n,.023);
+    let pixel=(i,j)=>pos(c.clone().addScaledVector(u,i).addScaledVector(w,j));
+    for(let k=0;k<label.length;k++)for(let j=0;j<7;j++){
+      let bits=parseInt(letters[label[k]].slice(2*j,2*j+2),16);
+      for(let i=0;i<5;i++)if(bits&(16>>i)){
+        let a=i+6*k-(label.length*6-1)/2,b=3.5-j;
+        quad(pixel(a,b),pixel(a,b-1),pixel(a+1,b-1),pixel(a+1,b),0xfff4c2,4)
+      }
+    }
+  }
+  let p=tablePoint(duel.center,x,z);
+  spot(p.x,tableTop+.003,p.z,.32,.32,0x100807,.8/(1+y*2),true)
+}
+function drawTable(){
+  let d=duel,c=d.center,k=ease((phaseTime-.2)/.44)*(d.end?1-ease((phaseTime-d.end-2.74)/.57):1);
+  if(k<.001)return;
+  B.pose(c.x,0,c.z,yaw,k);
+  box(0,.047,0,4.91,.034,2.75,0x451c26,3);
+  for(let s of [-1,1]){
+    box(0,.067,1.28*s,4.74,.008,.046,0xbc8846,3);
+    box(2.34*s,.067,0,.046,.008,2.57,0xbc8846,3);
+    let seat=s*(1.79+.56*(d.end?ease((phaseTime-d.end-.25)/.49):0));
+    box(seat,.419,0,.87,.12,.91,wood,1);
+    box(seat,.493,0,.79,.085,.82,0x782c26,3);
+    for(let i=0;i<3;i++)box(seat+s*.397,.62+i*.18,0,.09,.141,.79,0x744124,1);
+    for(let j of [-1,1]){
+      box(seat-s*.332,.237,j*.352,.109,.394,.111,wood,1);
+      box(seat+s*.395,.633,j*.389,.113,1.14,.111,wood,1);
+      oval(seat+s*.395,1.22,j*.389,.091,.099,.093,brass,2);
+      cyl(s*1.06,.41,j*.72,.087,.72,wood,1,8,.128);
+      for(let y of [.13,.59])cyl(s*1.06,y,j*.72,.137,.076,brass,2);
+      cyl(s*1.238,.938,j*.863,.06,.05,brass,2)
+    }
+  }
+  box(0,.721,0,2.56,.146,1.8,0x522a19,1);
+  box(0,.804,0,2.64,.046,1.85,brass,2);
+  box(0,.85,0,2.65,.054,1.88,wood,1);
+  box(0,tableTop-.022,0,2.44,.044,1.66,0x174238,3);
+  for(let s of [-1,1]){
+    box(0,.891,s*.877,2.65,.084,.113,wood,1);
+    box(s*1.26,.891,0,.118,.084,1.76,wood,1);
+    box(0,.882,s*.775,2.318,.004,.017,brass,2);
+    box(s*1.154,.882,0,.017,.004,1.55,brass,2)
+  }
+  for(let i=0;i<8;i++){
+    let a=TAU*i/8;
+    rod([.18*sin(a),.884,.18*cos(a)],[.41*sin(a+PI/4),.884,.41*cos(a+PI/4)],.008,0x996939,2,4)
+  }
+  cyl(0,.84,-1.065,.11,1.52,wood,1,8,.053);
+  if(hero.job.blockRecovery)drawWarriorShield([0,1.46,-1.22],shieldRaise(hero));
+  else cyl(0,1.56,-1.065,.097,.23,brass,2,8,.19);
+  for(let i=0;i<7;i++){
+    let x=i<4?-.89:.85;
+    cyl(x,.949+.034*(i%4),-.887,.083,.037,0xe4a843,2,9)
+  }
+  if(k===1)for(let die of d.dice)tableDie(die)
+}
+function duelSmoke(){
+  let d=duel,t=d.end?phaseTime-d.end-2.54:phaseTime-.08;
+  if(t<0||t>1.24)return;
+  for(let j=0;j<54;j++){
+    let a=j*2.4+t*.65,k=clamp(t-j%5*.059),r=(.18+1.79*k)*(.57+j%7*.118);
+    let p=tablePoint(d.center,1.19*r*sin(a),.91*r*cos(a)),y=.66+k*(.64+j%7*.22);
+    let size=.33+.72*k+.057*(j%4),alpha=clamp(k*6)*(1-k*k);
+    spot(p.x,y,p.z,size,size*.82,j%3?0xdbcec3:0x908998,alpha*.8);
+    if(j%2)spot(p.x,y+.19,p.z,.048,.081,0xffbd55,alpha)
+  }
+}
 function drawThief(o){
   let step=sin(o.walk)*o.gait,hit=o.wave/.34,wind=o.wind?1-o.wind/o.windTotal:0;
   let y=.081*abs(step)-.1*hit,z=.12*o.gait+.21*hit-o.stun;
-  B.pose(o.x,0,o.z,o.a);boots(o);
+  let seated=duel&&duelPose(o);
+  if(seated)B.pose(seated.x,seated.y,seated.z,seated.a);
+  else B.pose(o.x,0,o.z,o.a);
+  boots(o,false,seated?.sit);
   rod([0,.58,0],[0,1.24+y,z],.234,0x28313a,3,8,.32);
   cyl(0,.747+y,0,.294,.134,hide,3,9);box(0,.75+y,.292,.149,.105,.047,brass,2);
   rod([-.241,1.21+y,z+.177],[.24,.824+y,.213],.073,0x986437,3,5);
@@ -4142,6 +4401,8 @@ function drawThief(o){
     box(d*.111,1.528+y,z+.411,.116,.043,.027,0xffdb76,4);
     let shoulder=[d*.312,1.164+y,z],hand=[d*(.46-.28*hit),.834+y+.41*wind,z+.324+.63*hit-.17*wind+d*.21*step];
     oval(...shoulder,.176,.163,.184,0x314552,3,7);
+    quad([0,1.19+y,z-.23],[d*.328,1.17+y,z-.13],[d*.47,.51,-.41-.27*o.gait],[0,.33,-.508-.27*o.gait],0x1d545d,3);
+    if(seated)continue;
     rod(shoulder,hand,.133,0x373035,3,6,.092);
     oval(...hand,.125,.126,.116,hide,3,6);
     if(d<0)sword(hand,-.29-.88*wind,.46+wind-.73*hit,.728,steel,true);
@@ -4151,8 +4412,8 @@ function drawThief(o){
       cyl(x,h-.08,v,.159,.062,brass,2,7);
       for(let i=-1;i<=1;i++)cyl(x+i*.094,h+.012,v+.074,.074,.061,hem,2,7)
     }
-    quad([0,1.19+y,z-.23],[d*.328,1.17+y,z-.13],[d*.47,.51,-.41-.27*o.gait],[0,.33,-.508-.27*o.gait],0x1d545d,3)
   }
+  if(seated)duelArms(seated,o,y)
 }
 function snake(o){
   let green=o.kind==='greenSnake',body=green?0x508047:0xaf3022,band=green?0xb6c968:0xf47c3b;
@@ -4900,10 +5161,11 @@ function drawFX(){
   B.pose();
   drawWater();
   let h=hero;
+  if(duel)duelSmoke();
   if(!tombstone){
     merchantSmoke();
     drawSpells();
-    drawBattleFX(h)
+    drawBattleFX(duel?{...h,...duelPose(h)}:h)
   }
   if(tombstone&&hero.ferry==='ready'&&phaseTime>=reformAt){
     let size=ease((phaseTime-reformAt-.53)/.33);
@@ -4911,7 +5173,7 @@ function drawFX(){
   }else if(tombstone&&phaseTime>fallTime){
     flame(...torchPos,.458,53);
     flame(torchPos[0]+1.378*sz,torchPos[1],torchPos[2]-1.378*sx,.403,72)
-  }else carriedLight(1.034+Math.min(h.torch,.9)*.14);
+  }else carriedLight(duel?.61:1.034+Math.min(h.torch,.9)*.14);
   for(let l of lamps)if(!l.cold&&l.d<19&&inFrame(l,1.64)){
     if(l.lantern)spot(l.x,l.y-.16,l.z,.52,.57,0xff963c,.42);
     else flame(l.x,l.y,l.z,l.size,l.seed)
@@ -4933,7 +5195,7 @@ function drawFX(){
   }
 }
 function drawBattleFX(h){
-  if(h.scrolls.bulwark){
+  if(h.scrolls.bulwark&&!duel){
     let r=bulwarkRadius,k=clamp((h.scrolls.bulwark-runTime)*2);
     arc(h.x,.095,h.z,0,r,.051*k,TAU,0xffd278);
     for(let i=0;i<12;i++){
@@ -5142,6 +5404,11 @@ function lightScene(){
     else color.set(1,.374,.078).multiplyScalar(boom?2.8*(1-m.age/m.life):1.2)
   }
   let slot=countLights-1-magic.length;
+  if(duel){
+    let p=tablePoint(duel.center,0,1.8);
+    u.lights.value[slot].set(p.x,2.81,p.z,5.4);
+    u.colors.value[slot--].set(.69,.77,.95)
+  }
   if(tombstone&&hero.ferry==='ready'&&phaseTime>=spiritAt){
     let rise=ease((phaseTime-spiritAt)/1.07),change=ease((phaseTime-reformAt)/reformDuration);
     u.lights.value[slot].set(h.x+sx,1.5+rise,h.z+sz,4.22);
@@ -5161,7 +5428,7 @@ function lightScene(){
   let shieldLight=h.job.blockRecovery&&(!tombstone||phaseTime<=fallTime||h.ferry==='ready'&&phaseTime>=reformAt);
   let pulse=shieldLight?.035*sin(age*2.3)+.28*shieldRaise(h):sin(age*13)*.066+cos(age*22)*.047;
   light.intensity=(tombstone?.92:(shieldLight?1.18:1.74)+Math.min(.57,h.torch*.117))+pulse;
-  if(phase==='shop')light.intensity*=.72;
+  if(phase==='shop'||duel)light.intensity*=.72;
   light.distance=8.55+Math.min(2.44,h.torch*.74);
   u.power.value=light.intensity;u.reach.value=light.distance;u.time.value=age;
 }
@@ -5213,36 +5480,35 @@ function drawEnemy(o){
   else if(o.kind==='cultist')cultist(o);
   else if(o.kind==='golem')golem(o);
   else if(o.kind==='hound')hound(o);
-  spot(o.x,.061,o.z,o.r*1.88,o.r*1.59,0x09070b,.812,true)
+  let p=o===duel?.foe?duelPose(o):o;
+  spot(p.x,.061,p.z,o.r*1.88,o.r*1.59,0x09070b,.812,true)
 }
 function render(dt){
-  if(shopResolution!==(phase==='shop'))sizeWorld();
+  if(closeResolution!==(phase==='shop'||phase==='duel'))sizeWorld();
   if(phase==='intro'){drawIntro();return}
   let a=areaAt(hero.x,hero.z),k=1-Math.exp(-dt*5.57);
   let shopZoom=phase==='shop'?ease(Math.min(phaseTime,shrine.shopTime-phaseTime)*1.33):0;
   let wellZoom=phase==='well'?ease(Math.min(phaseTime,well.end-phaseTime)/.62):0;
-  hero.sipView=phase!=='play'?0:hero.sip?clamp((sipDuration-hero.sip)/.35):Math.max(0,hero.sipView-dt*2.7);
+  hero.sipView=phase!=='play'?0:hero.sip?clamp((1-hero.sip/hero.sipDuration)*3):Math.max(0,hero.sipView-dt*2.7);
   let sipping=ease(hero.sipView);
   let returning=tombstone&&hero.ferry==='ready';
   let entryY=phase==='entry'?heroHeight():0;
   let zoom=tombstone?1+.68*(1-Math.exp(-phaseTime*1.42))*(hero.ferry==='ready'?clamp((reviveTime-phaseTime)*1.5):1):
     1+.26*entryY+shopZoom*clamp(Math.min(span/6.32,span*W/H/4.14)-1,0,1.86)+wellZoom*clamp(span*W/H/4.51-1,0,1.88);
   zoom+=sipping*clamp(span*W/H/4.1-1,0,1.64);
-  if(duel){
-    let ramp=ease(phaseTime/.85)*(duel.end?1-ease((phaseTime-duel.end-.41)/1.14):1);
-    zoom+=ramp*clamp(span*W/H/(dist(hero,duel.foe)+2.23)-1,0,1.62)
-  }
+  let tableZoom=duel?duelView():0;
+  if(duel)zoom=mix(1,Math.min(span/4.78,span*W/H/6.36),tableZoom);
   if(zoom!==camera.zoom){camera.zoom=zoom;camera.updateProjectionMatrix()}
   post.uniforms.viewHeight.value=span/zoom;
   if(tombstone)a=hero;
   if(shopZoom)a=pt(shrine.x,shrine.z-.32);
   if(wellZoom)a=well;
   let pull=wellZoom?.52:shopZoom?mix(.51,1,shopZoom):.154*(1-sipping);
-  if(duel){a=duel.foe;pull=duel.end?.5*(1-ease((phaseTime-duel.end-.34)/.58)):.5}
+  if(duel){a=duel.center;pull=tableZoom;k=Math.max(k,tableZoom)}
   if(phase==='entry')focus.z=mix(focus.z,hero.z+.84,k);
   else if(a){focus.x=mix(focus.x,mix(hero.x,a.x,pull),k);focus.z=mix(focus.z,mix(hero.z,a.z,pull),k)}
   camera.position.copy(viewOffset);camera.position.x+=focus.x+shake*sin(age*134);
-  camera.position.z+=focus.z+shake*cos(age*181);camera.position.y+=.74+entryY+.67*shopZoom+.29*wellZoom+shake*.54*sin(age*141);
+  camera.position.z+=focus.z+shake*cos(age*181);camera.position.y+=.74+entryY+.67*shopZoom+.29*wellZoom+.25*tableZoom+shake*.54*sin(age*141);
   if(returning)camera.position.y+=.87*ease((phaseTime-spiritAt+.24)/1.32)*ease((reviveTime-phaseTime)/1.26);
   usedDots=0;people.reset();items.reset();glints.reset();B=people;B.faces=252;
   let grave=tombstone&&phaseTime>fallTime;
@@ -5250,6 +5516,7 @@ function render(dt){
   else if(grave)drawGrave();
   else drawHero();
   let heroVertices=people.used/10;
+  if(duel)drawTable();
   lightScene();cullScenery();
   for(let l of lamps)if(l.anchor)submit(items,l,1.48,5,swingingFire);
   if(merchantPresent())submit(people,shrine,2.05,2.58,drawMerchant);
@@ -5263,10 +5530,11 @@ function render(dt){
     submit(items,t,wallTrap(t)?2.22:t.kind===theme.trap?1.84:1,t.kind==='cage'?6.4:t.kind==='rocks'?4.65:t.kind==='orrery'?2.21:1.6,drawTrap)
   }
   people.finish(true);items.finish(true);
-  silhouette.visible=phase==='play'||phase==='duel';
+  silhouette.visible=phase==='play';
   silhouette.geometry.setAttribute('position',people.mesh.geometry.getAttribute('position'));
   silhouette.geometry.setDrawRange(0,heroVertices);
-  spot(hero.x,entryY+.064,hero.z,.783,.632,0x050308,.916,true);
+  let feet=duel?duelPose(hero):hero;
+  spot(feet.x,entryY+.064,feet.z,.783,.632,0x050308,.916,true);
   for(let b of solids)if(!b.off&&revealed(b)&&dist(b,focus)<14){
     let w=b.r-b.l,d=b.t-b.b;
     if(w<3&&d<3)spot(b.x,.048,b.z,w*1.16,d*1.16,0x06050a,.71,true);
@@ -5296,7 +5564,7 @@ const letters={
   Z:'1f01020408101f',0:'0e11111319110e',1:'040c040404040e',2:'0e11010204081f',3:'1e01010e01011e',
   4:'02060a121f0202',5:'1f101e0101110e',6:'0608101e11110e',7:'1f010204080808',8:'0e11110e11110e',
   9:'0e11110f01020c','+':'0004041f040400','/':'01010204081010',' ':'00000000000000',
-  ':':'00040400040400','.':'00000000000606','!':'04040404040004',
+  ':':'00040400040400','.':'00000000000606','!':'04040404040004','=':'00001f001f0000',
   '?':'0e110102040004','-':'0000001f000000','%':'19190204081313'
 };
 const cream='#f3e4c2',ochre='#edb45e',shade='#120f14';
@@ -5671,41 +5939,74 @@ function drawHits(){
   ctx.globalAlpha=1
 }
 function drawDuel(){
-  let d=duel,o=d.foe,mid=W/2,s=Math.max(1,Math.min(Math.ceil(H/340),Math.floor((W-20)/162)));
-  let y=Math.round(H*.045),title=d.end?(d.won?'THIEF YIELDS':'YOU YIELD'):d.approach?'THIEF AMBUSH!':'DUEL TO 1 HP';
-  rect(mid-81*s,y-4*s,162*s,37*s,'#0c0910ce');
-  text(title,mid,y,2*s,d.end&&d.won?inks.g:ochre,true);
+  let d=duel,o=d.foe,mid=W/2,init=d.stage==='initiative',damage=d.stage==='damage';
+  let s=Math.max(1,Math.min(Math.round(H/258),Math.floor(W/156))),w=Math.min(200*s,W-10);
+  let y=Math.round(H*.035),bottom=H-y,blue='#82efdc',red='#ff9773';
+  let title=d.end?(d.won?'THIEF YIELDS':'YOU YIELD'):d.approach?'THIEF AMBUSH!':init?'INITIATIVE':'ROUND '+d.round;
+  function panel(top,h){
+    rect(mid-w/2,top,w,h,'#110c12ec');
+    for(let a of [top,top+h-1])rect(mid-w/2,a,w,1,'#ab7648')
+  }
+  panel(y-3*s,39*s);
+  text(title,mid,y,2*s,d.end&&d.won?blue:ochre,true);
   for(let [i,unit] of [hero,o].entries()){
-    let x=mid+(i?4:-77)*s,c=i?'#ff7856':inks.g;
-    text(unitName(unit)+' '+Math.ceil(unit.hp)+' HP',x+36*s,y+18*s,s,c,true);
-    rect(x,y+27*s,73*s,3*s,'#4b3131');rect(x,y+27*s,73*s*unit.hp/unit.max,3*s,c)
+    let x=mid+(i?.245:-.245)*w,c=i?red:blue,ac=(i?d.thief:d.hero).ac;
+    fitLine(unitName(unit)+' '+Math.ceil(unit.hp)+' HP  AC '+ac,x,y+18*s,s,.45*w,c);
+    rect(x-.225*w,y+28*s,.45*w,3*s,'#4b3131');rect(x-.225*w,y+28*s,.45*w*unit.hp/unit.max,3*s,c)
   }
-  if(d.approach){
-    let q=labelPoint.set(o.x,2.39,o.z).project(camera);
-    text('!',(1+q.x)*mid,(1-q.y)*H/2-19*s,3*s,'#ffe080',true)
-  }
-  let bottom=H*.94;
+  panel(bottom-42*s,45*s);
+  let color=d.heroTurn?blue:red;
   if(d.end){
     let label=d.won?'TOOK '+d.item.name:'THIEF STOLE '+d.stolen+' GOLD';
     let detail=d.won?d.item.note:'20% OF YOUR PURSE';
-    let k=Math.max(1,Math.min(s,Math.floor((W-12)/(6*detail.length+6))));
-    rect(0,bottom-37*s,W,43*s,'#0c0910d9');
-    let last=d.blows.at(-1);
-    text(d.blows.length+'. '+last.line,mid,bottom-32*s,s,last.mine?inks.g:'#ff9376',true);
-    icon(d.won?d.item.icon:'coin',mid-(label.length*3+12)*s,bottom-22*s,s);
-    text(label,mid+6*s,bottom-21*s,s,d.won?inks.g:ochre,true);
-    fitLine(detail,mid,bottom-8*k,k,W-12)
-  }else{
-    rect(mid-81*s,bottom-42*s,162*s,47*s,'#0c0910d9');
-    let hint=d.approach?'FIRST TO 1 HP YIELDS':mode==='attract'?unitName(d.heroTurn?hero:o)+' ATTACKS':d.heroTurn?'SPACE  STRIKE':'SHIFT  PARRY';
-    text(hint,mid,bottom-39*s,s,ochre,true);
-    for(let i=0;i<Math.min(3,d.blows.length);i++){
-      let b=d.blows.at(-1-i);
-      ctx.globalAlpha=1-i*.22;
-      text((d.blows.length-i)+'. '+b.line,mid,bottom-(7+10*i)*s,s,b.mine?inks.g:'#ff9376',true)
+    fitLine(d.math+'   '+d.result,mid,bottom-37*s,s,w-10*s,color);
+    icon(d.won?d.item.icon:'coin',mid-(label.length*3+12)*s,bottom-25*s,s);
+    text(label,mid+6*s,bottom-24*s,s,d.won?blue:ochre,true);
+    fitLine(detail,mid,bottom-10*s,s,w-10*s);
+    for(let unit of [hero,o]){
+      let p=duelPose(unit),q=labelPoint.set(p.x,p.y+2.68,p.z).project(camera);
+      let x=mid*(q.x+1),v=H*.5*(1-q.y),r=Math.min(s,W/278);
+      ctx.globalAlpha=p.cheer;
+      if(p.win){
+        for(let i=-1;i<=1;i++){
+          let X=x+i*14*r,Y=v+(4*abs(i)+2*sin(age*8+i))*r;
+          for(let j=-5;j<=5;j++){
+            let radius=(.62+4.4/(1+j*j))*r;
+            rect(X-radius,Y+r*j,2*radius,r+1,abs(j)<2?'#fff2ad':'#ffbe2e')
+          }
+        }
+      }else{
+        ctx.save();ctx.translate(x+sin(age*22)*2*r,v);ctx.rotate(.2*sin(age*15));
+        for(let i=0;i<4;i++){
+          rect(2*r,2*r,6*r,2*r,'#ff4832');rect(2*r,2*r,2*r,6*r,'#ff4832');
+          rect(4*r,4*r,1.5*r,1.5*r,'#ff8f49');ctx.rotate(PI/2)
+        }
+        ctx.restore()
+      }
     }
-    ctx.globalAlpha=1
+    ctx.globalAlpha=1;return
   }
+  if(d.approach){
+    text('FIRST TO 1 HP YIELDS',mid,bottom-34*s,s,ochre,true);
+    text('ITEM OR 20% OF YOUR GOLD',mid,bottom-17*s,s,cream,true);return
+  }
+  if(init){
+    for(let i of [0,1]){
+      let n=d.dice[i],bonus=i?d.thief.initiative:d.hero.initiative;
+      text((d.result?n.face.value:'D20')+signed(bonus)+(d.result?' = '+d.initiative[i]:''),
+        mid+(i?.245:-.245)*w,bottom-35*s,s,i?red:blue,true)
+    }
+    text(d.result||'ROLL D20 + DEX MODIFIER',mid,bottom-16*s,s,ochre,true);return
+  }
+  let actor=d.heroTurn?hero:o,stats=d.heroTurn?d.hero:d.thief;
+  let roll=damage?(d.critical?'CRITICAL DAMAGE':'DAMAGE'):d.stage==='confirm'?'CONFIRM CRITICAL':'ROLL TO HIT';
+  text(unitName(actor)+'  '+roll,mid,bottom-37*s,s,color,true);
+  let formula=damage?d.dice.length+'D'+stats.sides+(stats.damage?signed(stats.damage*(d.critical?2:1)):''):
+    'D20'+signed(stats.attack+(d.boost&&d.heroTurn?2:0))+' VS AC '+((d.heroTurn?d.thief:d.hero).ac+(d.boost&&!d.heroTurn?2:0));
+  fitLine(d.math||formula,mid,bottom-25*s,s,w-8*s);
+  let key=controllerPresent?(d.heroTurn?'A OR X':'B'):navigator.maxTouchPoints?'TAP':d.heroTurn?'SPACE':'SHIFT';
+  let hint=damage?'ROLLING DAMAGE':d.boost?'BONUS APPLIED':key+(d.heroTurn?'  +2 ATTACK':'  +2 ARMOR CLASS');
+  text(d.result||hint,mid,bottom-11*s,s,ochre,true)
 }
 function drawImbues(item,width,y,p,stack){
   let cost=shrine.imbues[0].price,ready=gold>=cost||shrine.choice?.element;
@@ -5816,7 +6117,7 @@ function drawPotionTitle(){
   icon('flask',x,y-5*s,s);
   if(hero.sip){
     text('DRINKING...',x+13*s,y-4*s,s,'#ffbe91');
-    rect(x+12*s,y+4*s,70*s*(1-hero.sip/sipDuration),s,inks.g)
+    rect(x+12*s,y+4*s,70*s*(1-hero.sip/hero.sipDuration),s,inks.g)
   }else{
     text('POTION',x+12*s,y-3*s,s,'#ffbe91');
     text('+'+hero.potionHeal+' HP',x+55*s,y-3*s,s,'#97ffb3')
@@ -5934,7 +6235,7 @@ function drawIntro(){
 function drawHud(){
   let s=px,small=Math.max(1,s-1),m=Math.round(clamp(W*.023,14,42)),y=Math.round(clamp(H*.036,13,44)),mid=W/2;
   ctx.clearRect(0,0,W,H);
-  if(duel){drawHits();drawDuel();return}
+  if(duel){drawDuel();return}
   if(tombstone){
     let returning=hero.ferry==='ready';
     spellButtons.length=0;

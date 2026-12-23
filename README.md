@@ -10,7 +10,7 @@ The hero explores rooms, fights monsters, and searches chests for the key to the
 
 - The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP. At 60% health or below, the hero looks for a chance to drink. Taking a hit can interrupt the drink.
 - Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
-- Winning a thief duel earns an item. Losing costs 20% of your gold, rounded up. The first combatant to reach 1 HP yields.
+- Necromancers raise fallen skeletons as unarmed skeletons at half health. They now revive them **25% faster**: about 1.18 seconds to cast and 1.24 seconds to recover. Kill the Necromancer to stop the revivals.
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
 - The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
 - On death, the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
@@ -25,8 +25,18 @@ Your first input takes control. For a single action like casting a spell, press 
 | Attack | Space, gamepad A or X, or tap the dungeon |
 | Roll or sidestep | Shift or gamepad B |
 | Cast a spell | Press its letter key or tap its spell card |
-| Thief duel | Space to strike on your turn, Shift to parry on theirs |
+| Thief duel | During a roll to hit or confirm a critical, Space or gamepad A/X gives +2 to your attack, Shift or gamepad B gives +2 to your defense. Tap for the bonus that applies. |
 | Choose a weapon imbue at the shop | 1 for poison, 2 for cold, 3 for fire, or tap the option |
+
+## Thief duels
+
+When a thief ambushes you, the camera zooms in and a table appears in a puff of smoke. The hero and thief sit down and play out the duel automatically. The dice bounce across the table, and the face that lands on top determines each roll. Your dice are teal; the thief's are red.
+
+1. **Initiative:** Each side rolls a d20 and adds its Dexterity modifier. The higher total goes first each round. The higher modifier breaks a tie; if both match, roll again.
+2. **Attack:** Roll a d20 and add the attack bonus. Meet or beat the target's Armor Class (AC) to hit. A natural 1 always misses. A natural 20 always hits and triggers a second attack roll to confirm a critical hit.
+3. **Damage:** Warriors roll 2d6, Rogues and Clerics roll 1d8, and Rangers, Mages and thieves roll 1d6. A confirmed critical doubles the dice and damage bonus. The Warrior's shield automatically blocks a hit, then needs the next round to recover. The display shows the roll and how much HP the target actually lost after defenses.
+
+The first combatant to reach **1 HP** yields. Both stand up: the winner raises their hands in celebration and the loser shakes their fists. Win to claim an item in the bottom strip, or lose 20% of your gold, rounded up. Neither side can die in the duel.
 
 ## Classes and starting attributes
 
@@ -57,7 +67,7 @@ Has the most health and the strongest melee attack. The greatsword's third hit a
 
 The Warrior carries a softly glowing shield instead of a torch. Face an attacker to automatically block a direct strike, charge, arrow, or bolt. The shield needs **2.5 seconds** to recover after a block. It cannot stop attacks from behind, area effects, traps, or ongoing damage.
 
-Plate blocks 1 damage per hit except poison. Its weight subtracts 2 from DEX for arrow and trap checks and makes rolls and sidesteps take **50% longer to recharge**. The Enchanter improves the Warrior's dexterity instead of mana.
+Plate blocks 1 damage per hit except poison. Its weight subtracts 2 from DEX for arrow and trap checks and makes rolls and sidesteps take **50% longer to recharge**. Warriors drink healing potions **20% more slowly** than other heroes: 1.35 seconds instead of 1.08. The Enchanter improves the Warrior's dexterity instead of mana.
 
 ### Mage
 
