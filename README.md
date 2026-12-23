@@ -6,7 +6,7 @@ Leave the opening screen alone to watch a random hero descend, or click a portra
 
 ## How a run works
 
-The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends. Each of the eight dungeon types has five possible names. The game picks one at random and announces it when you arrive.
+The hero explores rooms, fights monsters, and searches chests for the key to the stairs. Traps can hurt both sides. Every third depth, the Warden guards the exit. The dungeon gets colder and more crowded as the hero descends. Each of the twelve dungeon types has five possible names. The game picks one at random and announces it when you arrive.
 
 - The hero collects gold and carries up to **four healing potions**. Each restores up to 3 HP and cures poison. The hero looks for a chance to drink when poisoned or at 60% health or below. A direct hit can interrupt the drink before it takes effect.
 - Near the stairs, the hero may buy an upgrade or save gold. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
@@ -14,6 +14,17 @@ The hero explores rooms, fights monsters, and searches chests for the key to the
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
 - The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
 - On death, the camera zooms in and replays the last two seconds at quarter speed. The Ferryman then revives you if available. Otherwise the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
+
+## Four floors with timed hazards
+
+These four floors rotate through depths **2, 5, 8, and 11**. Which one appears first varies by run, and the pattern repeats every 12 depths. Watch the warning below the depth number. These hazards affect monsters too, so you can lure enemies into their path.
+
+| Floor | What to watch for |
+| --- | --- |
+| Bellfoundry | Swinging bells send a golden shockwave across rooms and iron catwalks. Roll through the ring to avoid damage and knockback. |
+| Spore Gardens | Green clouds poison anyone caught inside. A nearby carried torch, Flame Arrow, Fireball, Fire Sentinel, or exploding barrel can ignite a cloud. Get outside the orange ring before it explodes and sets you on fire. |
+| Mirror Archive | A thin violet line previews the beam's path between mirrors. When it brightens, the last reflection sweeps across the room. Dodge across the beam or take cover behind a pillar. |
+| Tidal Shrine | A wave sweeps everyone downstream. Roll into it, then use either raised side bridge at high tide. The marked stones in the middle form a shortcut at low tide. |
 
 ## Controls
 

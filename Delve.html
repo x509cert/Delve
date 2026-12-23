@@ -60,6 +60,25 @@ const profiles=[
   {names:['EMBER FORGE','THE CINDER WORKS','RED ANVIL FOUNDRY','THE SLAG PITS','FURNACE OF BELLS'],
     forge:true,stone:0x766b6b,brick:0x625c62,trim:0x93877a,cloth:0x9f3b1a,fire:0xff692c,cold:0x709ecf}
 ];
+const realms=[
+  {names:['THE BELLFOUNDRY','THE BRONZE CHOIR','THE TOLLING PITS','BELFRY OF ASH','THE LAST PEAL'],
+    trap:'bell',period:5.8,active:1.62,hint:'ROLL THROUGH THE SHOCKWAVE',
+    stone:0x766453,brick:0x534544,trim:0xb18350,cloth:0x863324,fire:0xff813a,cold:0x8394bc},
+  {names:['THE SPORE GARDENS','MUSHROOM HOLLOW','THE MOULD WARRENS','THE BLOOM BELOW','THE LANTERN GROVE'],
+    trap:'spores',period:8.4,active:4.9,hint:'TORCHES IGNITE POISON CLOUDS',
+    stone:0x656d5c,brick:0x4f5450,trim:0x949867,cloth:0x495c38,fire:0xffad62,cold:0x69c894},
+  {names:['THE MIRROR ARCHIVE','THE SILVER STACKS','THE PRISM LIBRARY','HALL OF LOST WORDS','THE GLASS ATHENAEUM'],
+    trap:'mirror',period:6.6,active:2.5,hint:'DODGE THE REFLECTED BEAM',
+    stone:0x736b77,brick:0x524958,trim:0xad9263,cloth:0x662f4c,fire:0xffa648,cold:0xa393ed},
+  {names:['THE TIDAL SHRINE','TEMPLE OF THE EBB','THE PEARL SANCTUM','THE SALT CHAPEL','ALTAR OF THE DEEP'],
+    trap:'tide',period:10,active:2.6,hint:'LOW TIDE OPENS THE CROSSING',
+    stone:0x708482,brick:0x496466,trim:0xb2a579,cloth:0x27616e,fire:0xffab57,cold:0x5ebecb}
+];
+function floorProfile(){
+  // Interleave one rotating realm between each pair of classic floors.
+  let pair=Math.floor((depth-1)/3),slot=(depth-1)%3;
+  return slot===1?realms[(runSeed+pair)%realms.length]:profiles[(pair*2+slot/2)%profiles.length]
+}
 let theme=profiles[0];
 const rgb=c=>[(c>>16)/255,(c>>8&255)/255,(c&255)/255];
 function tint(c,t){
@@ -413,9 +432,29 @@ function quartz(x,z){
   }
   lamp(...B.point(x,.89,z+.18),.7,true,3.31)
 }
+function mushroom(x,z,h,r,capColor){
+  let y=h*.76,lean=.17*r;
+  rod([x,0,z],[x+lean,y,z],r*.27,0xc7ac78,3,7,r*.16);
+  x+=lean;
+  cyl(x,y-.034,z,r*.85,.1,0xd9bb7e,3,12,r);
+  cyl(x,y+.08*h,z,r,.16*h,capColor,3,12,r*.72);
+  cyl(x,y+.2*h,z,r*.72,.08*h,capColor,3,12,r*.24);
+  for(let j=0;j<9;j++){
+    let a=j*TAU/9,u=sin(a)*r,v=cos(a)*r;
+    rod([x+u*.18,y-.13,z+v*.18],[x+u*.87,y-.075,z+v*.87],.023,0xecc470,3,4);
+    let k=j%3?.78:.49;
+    oval(x+k*u,h*(j%3?.89:.956),z+k*v,r*.098,.041,r*.087,0xcbdc86,4,5)
+  }
+}
 function pillar(x,z,h=3.36){
   obstacle(x,z,1.34,1.34);
   B=new Batch();B.pose(x,0,z);let c=theme.trim;
+  if(theme.trap==='spores'){
+    mushroom(0,0,h,.95,pick([0x9e4e46,0x417d64,0x835269]));
+    for(let i=0;i<5;i++)mushroom(.55*sin(i*2.4),.55*cos(i*2.4),range(.38,.94),.28,i%2?0xa46b3d:0x587955);
+    lamp(x,h*.57,z,.6,true,3.8);
+    B.finish();return
+  }
   if(theme.cave){
     outcrop(0,0,-.03,h,.774);
     for(let i=0;i<6;i++)outcrop(.47*sin(i),.47*cos(i),0,h*range(.22,.67),range(.19,.34));
@@ -668,7 +707,7 @@ function layout(){
   function assignTraps(list,kinds){
     shuffle(list).forEach((a,i)=>a.trap=kinds[i]??pick(kinds))
   }
-  assignTraps(areas.filter(a=>!a.room),['spear','fireball','spikes']);
+  assignTraps(areas.filter(a=>!a.room),theme.trap==='bell'?['bell']:['spear','fireball','spikes']);
   assignTraps(rooms.slice(0,-1),theme.trap?[theme.trap]:['spikes','rocks']);
   let spring=pick(rooms.slice(0,-1));
   for(let a of rooms)furnish(a,a===spring);
@@ -690,6 +729,7 @@ function furnish(a,hasWell){
       }
       if(kind==='pillar'&&(abs(x)>w-1.94||abs(z)>d-1.94))continue;
       if(kind==='chest'){x=Math.sign(x)*range(w*.54,w-1.46);z=Math.sign(z)*range(d*.48,d-1.16)}
+      if(theme.trap==='tide'&&abs(x)<3.25+r&&abs(z)<1.85+r)continue;
       if(exit&&x*sign>0&&z<0)continue;
       if(spots.some(p=>abs(x-p.x)<p.r+r+.28&&abs(z-p.z)<p.r+r+.28))continue;
       if(a.chest&&abs(x-a.chest.x)<r+.92&&abs(z)<abs(a.chest.z))continue;
@@ -917,6 +957,55 @@ function starChart(r){
     }
   }
 }
+function libraryWall(from,to){
+  let n=Math.floor((to-from)/2.3),w=(to-from)/n;
+  for(let i=0;i<n;i++){
+    let x=from+(i+.5)*w;
+    box(x,1.57,.18,w-.1,3.14,.22,0x302125,1);
+    for(let side of [-1,1])box(x+side*(w/2-.09),1.57,.27,.13,3.17,.44,0x734126,1);
+    for(let row=0;row<5;row++){
+      let y=.16+row*.59;
+      box(x,y,.33,w-.16,.075,.46,wood,1);
+      for(let j=0;j<11;j++){
+        let v=(w-.36)/11,X=x+(j-5)*v,h=range(.29,.515);
+        box(X,y+.036+h/2,.39,v-.019,h,.27,pick([0x804338,0x46504e,0x935a3a,0x513741,0x384662]),3);
+        if(j%3)box(X,y+h-.059,.531,v*.81,.028,.02,brass,2)
+      }
+    }
+    block(x,3.21,.26,w,.18,.64,theme.trim)
+  }
+}
+function tideAltar(x){
+  for(let i=0;i<3;i++)block(x,.17+i*.32,.33,2.63-i*.37,.33,1.01-i*.14,theme.trim);
+  for(let i=-5;i<=5;i++){
+    let a=i*.264;
+    rod([x,1.03,.37],[x+1.34*sin(a),1.34+1.6*cos(a),.18],.087,0xc09055,2,6,.169)
+  }
+  oval(x,1.54,.51,.43,.44,.42,0x8ae0dd,6,12);
+  lamp(...B.point(x,1.62,.93),.82,true,4.1)
+}
+function catwalk(a){
+  let east=a.w>a.d,len=2*Math.max(a.w,a.d);
+  B.pose(a.x,0,a.z,east?PI/2:0);
+  box(0,-1.28,0,2*pass,.21,len,0x9d321b,4);
+  for(let s of [-1,1]){
+    let [x,,z]=B.point(s*1.65,0,0);
+    obstacle(x,z,east?len:.82,east?.82:len);
+    box(s*1.15,-.052,0,.19,.22,len,iron,2);
+    for(let i=0;i<=4;i++){
+      let z=len*(i/4-.5);
+      box(s*1.18,.33,z,.11,.82,.12,iron,2);
+      cyl(s*1.18,.76,z,.097,.08,brass,2,6);
+      if(i<4)rod([s*1.18,.57,z],[s*1.18,.57,z+len/4],.035,brass,2,5)
+    }
+  }
+  let n=Math.ceil(len/.27);
+  for(let j=0;j<n;j++){
+    let z=len*((j+.5)/n-.5);
+    box(0,-.069,z,2.29,.147,len/n-.043,j%4?0x544d49:0x8d6040,2);
+    for(let s of [-1,1])cyl(s*.91,.023,z,.038,.045,brass,2,5)
+  }
+}
 function masonry(area,side,from,to){
   const {x,z,w,d}=area,axis=side%2,front=side===1||side===2,
     X=x+(side===1?w:side===3?-w:0),Z=z+(side===2?d:side===0?-d:0),
@@ -925,6 +1014,11 @@ function masonry(area,side,from,to){
   B=new Batch();B.pose(X,0,Z,angle);
   let center=B.point((from+to)/2,0,-.44);
   obstacle(center[0],center[2],axis?.9:length,axis?length:.9);
+  if(!area.room&&theme.trap==='bell'){
+    box((from+to)/2,-.85,-.24,length,1.88,.48,theme.brick);
+    for(let x=from+.63;x<to;x+=1.41)rod([x,-1,0],[x,4.88,0],.05,iron,2,5);
+    B.finish();return
+  }
   if(theme.trap==='cage'){gaolRail(from,to,front);B.finish();return}
   let rows=front?1:6,base=front?.46:.54;
   box((from+to)*.5,-.97,-.46,length,1.9,.87,tint(theme.brick,.59));
@@ -952,6 +1046,13 @@ function masonry(area,side,from,to){
     }
     if(area.room&&length>3.97&&theme.trap==='thorns')abbeyAltar((from+to)/2);
     if(area.room&&length>3.6&&theme.trap==='orrery')frozenDome((from+to)/2,Math.min(3.39,length*.46));
+    if(area.room&&length>2.4&&theme.trap==='mirror')libraryWall(from,to);
+    if(area.room&&length>3.6&&theme.trap==='tide')tideAltar((from+to)/2);
+    if(theme.trap==='spores')for(let x=from+.66;x<to-.38;x+=1.33)mushroom(x,.31,range(.44,1.32),.39,0x53774e);
+    if(theme.trap==='bell')for(let x=from+.65;x<to;x+=1.22){
+      cyl(x,1.85,.22,.19,3.68,0x995d32,2,8);
+      for(let y of [.4,2.6,3.52])cyl(x,y,.22,.235,.115,iron,2)
+    }
     if(length>3.6&&art()<.73){let p=B.point(from+.17,0,.14);B.pose(...p,angle);web()}
   }
   B.finish()
@@ -960,6 +1061,7 @@ function floor(area){
   const {x,z,w,d,room,exit,sign}=area;
   B=new Batch(36000);B.pose(x,0,z);
   if(theme.trap==='cage'){gaolDeck(area);B.finish(false,1);return}
+  if(theme.trap==='bell'&&!room){catwalk(area);B.finish(false,1);return}
   let nx=Math.round(w*1.67),nz=Math.round(d*2),dx=2*w/nx,dz=2*d/nz;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     let X=-w+dx*(i+.5),Z=-d+dz*(j+.5);
@@ -984,6 +1086,23 @@ function floor(area){
   }
   if(!exit)box(0,-.272,0,w*2,.28,d*2,0x302d2b);
   if(room){
+    if(area.trap==='tide'){
+      for(let s of [-1,1]){
+        box(s*(w+3.36)/2,.034,0,w-3.36,.034,1.72,0x316a77,5);
+        for(let edge of [-1,1]){
+          box(s*(w+3.36)/2,.073,edge*.88,w-3.36,.105,.083,brass,2);
+          for(let i=0;i<7;i++)cyl(s*(3.54+(w-3.77)*i/6),.14,edge*.88,.054,.09,brass,2,6)
+        }
+        for(let i=0;i<5;i++)block(s*2.47,.063,(i-2)*.375,1.74,.115,.369,theme.trim,.025);
+        for(let i=0;i<3;i++){
+          let z=(i-1)*.58;
+          block(s*.795,.047,z,1.49,.088,.49,0x8ba6a0,.038);
+          rod([s*.48,.101,z-.11],[s*.79,.101,z+.084],.026,0x81cfbd,4,5);
+          rod([s*.79,.101,z+.084],[s*1.1,.101,z-.11],.026,0x81cfbd,4,5)
+        }
+        for(let x of [1.59,3.35])for(let z of [-.91,.91])cyl(s*x,.214,z,.105,.43,brass,2,7)
+      }
+    }
     if(theme.trap==='orrery'){
       starChart(Math.min(w,d)*.64);
       for(let i=0;i<62;i++){
@@ -992,7 +1111,7 @@ function floor(area){
       }
       lamp(x,4.43,z,1,true,8.8)
     }
-    for(let j=0;j<(theme.flooded?14:theme.cave?7:4);j++){
+    for(let j=0;j<(theme.flooded||theme.trap==='tide'?14:theme.cave?7:4);j++){
       let X=range(1.5-w,w-1.5),Z=range(1-d,d-1);
       if(exit&&X*sign>1&&Z<-1)continue;
       patch(X,Z,range(.62,1.73),0x66717f,.025,5,range(.31,.8),18);
@@ -1112,6 +1231,20 @@ function entryStairs(a){
   lamp(a.x,top+1.47,foot-entryLength+.16,.82,true,4.6);
   B.finish()
 }
+function realmTrap(a,x,z){
+  let kind=a.trap,center=kind==='mirror'||kind==='tide';
+  let t={x:center?a.x:mix(a.x,x,.53),z:center?a.z:mix(a.z,z,.53),kind,area:a.id,
+    elapsed:kind==='tide'?-3.6:-2.1,period:theme.period,struck:new Set(),side:a.sign||1};
+  if(kind==='bell')t.elapsed-=a.id*.79%2.84;
+  if(kind==='tide'){
+    t.high=false;
+    t.barrier=obstacle(t.x,t.z,3.16,1.52);
+    t.barrier.water=t.barrier.off=true
+  }
+  if(kind==='mirror')t.beam=mirrorBeam(t);
+  if(kind==='spores'||kind==='mirror')lamp(t.x,1.37,t.z,.72,true,4.24);
+  traps.push(t)
+}
 function buildArea(a){
   floor(a);
   for(let s=0;s<4;s++){
@@ -1132,15 +1265,20 @@ function buildArea(a){
   if(!a.room){
     let east=a.w>a.d;
     B.pose(x-(east?0:pass),0,z-(east?pass:0),east?0:PI/2);wallFire();
-    B.finish();B=new Batch();
-    B.pose(x+(east?1:.85),0,z+(east?.95:1),art()*TAU);bones();
-    traps.push({x,z,kind:a.trap,angle:east?0:PI/2,elapsed:1});
-    B.finish();return
+    B.finish();
+    if(a.trap==='bell')realmTrap(a,x,z);
+    else{
+      B=new Batch();
+      B.pose(x+(east?1:.85),0,z+(east?.95:1),art()*TAU);bones();
+      traps.push({x,z,kind:a.trap,angle:east?0:PI/2,elapsed:1});B.finish()
+    }
+    return
   }
-  B.pose(x-(exit?sign:1)*w*range(.61,.76),0,z-d);wallFire();
-  if(!exit){B.pose(x+w*range(.61,.76),0,z-d);wallFire()}
+  let torchX=()=>theme.trap==='tide'?range(w-1.05,w-.67):w*range(.61,.76);
+  B.pose(x-(exit?sign:1)*torchX(),0,z-d);wallFire();
+  if(!exit){B.pose(x+torchX(),0,z-d);wallFire()}
   if(!theme.cave&&!theme.trap){B.pose(x+(!id||a.open.includes(0)||a.open.includes(3)?-3.08:.31),0,z-d+.11);banner()}
-  B.pose(x-w,0,z+d*pick([-.62,.62]),PI/2);wallFire();
+  B.pose(x-w,0,z+pick([-1,1])*(theme.trap==='tide'?d-.68:d*.62),PI/2);wallFire();
   if(a.well)stoneWell(x+a.well.x,z+a.well.z,id);
   if(a.fire)brazier(x+a.fire.x,z+a.fire.z);
   for(let p of a.props)woodenProp(x+p.x,z+p.z,range(.91,1.06),id,p.kind);
@@ -1161,7 +1299,8 @@ function buildArea(a){
       lamp(X,1.57,Z,.75,false,3.5)
     }else{
       let X=x+a.plate.x,Z=z+a.plate.z;
-      traps.push({x:X,z:Z,kind:a.trap,angle:a.trap==='thorns'&&abs(a.plate.z)>1?PI/2:0,elapsed:1});
+      if(theme.period)realmTrap(a,X,Z);
+      else traps.push({x:X,z:Z,kind:a.trap,angle:a.trap==='thorns'&&abs(a.plate.z)>1?PI/2:0,elapsed:1});
       if(a.trap==='orrery')lamp(X,1.48,Z,.71,false,3.62)
     }
   }else{
@@ -1220,7 +1359,7 @@ function makeLevel(){
   fightFrames.length=0;replay=null;
   chips=[];actors=[];effects=[];drops=[];stains=[];magic=[];bolts=[];hitLabels=[];boss=tombstone=null;key=false;depthTime=0;
   levelSeed=(runSeed^Math.imul(depth,0x9e3779b9))>>>0;art=rng(levelSeed);
-  let profile=profiles[(depth-1)%profiles.length],nameRoll=rng(Math.imul(levelSeed,0x85ebca6b));
+  let profile=floorProfile(),nameRoll=rng(Math.imul(levelSeed,0x85ebca6b));
   theme={...profile,name:profile.names[Math.floor(nameRoll()*profile.names.length)]};
   gaolRoll=rng(levelSeed^0x4b51a9d3);
   pressure=1-Math.exp(-(depth-1)/8);
@@ -1256,7 +1395,7 @@ function areaAt(x,z){
 function blocked(x,z,r,ignore){
   if(!areaAt(x,z))return true;
   for(let b of solids){
-    if(x<=b.l-r||x>=b.r+r||z<=b.b-r||z>=b.t+r||b.off||b===ignore)continue;
+    if(x<=b.l-r||x>=b.r+r||z<=b.b-r||z>=b.t+r||b.off||b===ignore||b.water&&r<.25)continue;
     if((x-clamp(x,b.l,b.r))**2+(z-clamp(z,b.b,b.t))**2<r*r)return true
   }
   return false
@@ -1573,7 +1712,8 @@ function beginRun(){
 function finishEntry(){
   hero.z=arrival-areas[0].d;
   phase='play';phaseTime=0;goal='Hunt';progress();
-  note(theme.name,'#9ddcd1')
+  note(theme.name,'#9ddcd1');
+  if(theme.hint)logEvent(theme.hint,ochre)
 }
 function nextRun(){
   if(hero.ferry==='ready')return;
@@ -1640,8 +1780,8 @@ function afflict(o,kind,duration,trapKind,depthBonus=extraTicks()){
   if(kind==='chill')o.chill=Math.max(o.chill,duration);
   else o[kind]={ticks:duration+depthBonus,next:o[kind]?.next??runTime+interval,trapKind}
 }
-function applyPoison(o){
-  afflict(o,'poison',ailments.poison.baseTicks+Number(rand()>=.5))
+function applyPoison(o,trapKind){
+  afflict(o,'poison',ailments.poison.baseTicks+Number(rand()>=.5),trapKind)
 }
 function spill(o,n,item=null){
   for(let i=0;i<n+Number(!!item);i++){
@@ -2366,7 +2506,6 @@ function updateBolts(dt){
       if(!blockAttack(p.a+PI))hurt(hero,p.damage,p.a,3.6)
     }
   }
-  bolts=bolts.filter(p=>p.life>0)
 }
 function enemy(o,dt){
   if(!revealed(o)||o.elite&&!vault.paid)return;
@@ -2451,7 +2590,41 @@ function enemy(o,dt){
   walk(o,dir,speed,dt)
 }
 function wallTrap(t){return t.kind==='spear'||t.kind==='fireball'}
+const bellSpeed=5.7,cloudRadius=2.55;
+function mirrorBeam(t,f=t.elapsed){
+  let a=areas[t.area],prism=pt(t.x,t.z+t.side*(a.d-3));
+  let angle=PI/2+t.side*mix(1.21,-.63,ease(f/theme.active));
+  let dx=sin(angle),dz=cos(angle),end=prism;
+  for(let d=.12;d<2*(a.w+a.d);d+=.12){
+    let x=prism.x+d*dx,z=prism.z+d*dz;
+    if(abs(x-a.x)>a.w-.2||abs(z-a.z)>a.d-.2||blocked(x,z,.05))break;
+    end=pt(x,z)
+  }
+  return [pt(t.x-a.w+1,t.z),pt(t.x,t.z),prism,end]
+}
+function inBeam(o,beam){
+  for(let i=1;i<beam.length;i++){
+    let p=beam[i-1],q=beam[i],dx=q.x-p.x,dz=q.z-p.z;
+    let k=clamp(((o.x-p.x)*dx+(o.z-p.z)*dz)/(dx*dx+dz*dz||1));
+    if(hypot(o.x-p.x-k*dx,o.z-p.z-k*dz)<(o.r??hero.r)+.09)return true
+  }
+  return false
+}
+function waveZ(t,f){return areas[t.area].d*(2*f/theme.active-1)}
+function realmContact(t,o,f=t.elapsed){
+  let a=areas[t.area],r=o.r??hero.r;
+  if(abs(o.x-a.x)>a.w||abs(o.z-a.z)>a.d||f<0)return false;
+  if(t.kind==='spores'){
+    let live=t.blastAt!=null?f>=t.blastAt&&f<t.blastAt+.12:f>=.55&&f<theme.active;
+    return live&&dist(o,t)<cloudRadius&&clear(t,o)
+  }
+  if(f>=theme.active)return false;
+  if(t.kind==='tide')return abs(o.z-t.z-waveZ(t,f))<.31+r;
+  if(t.kind==='mirror')return inBeam(o,f===t.elapsed?t.beam:mirrorBeam(t,f));
+  return abs(dist(t,o)-bellSpeed*f)<r+.14&&clear(t,o)
+}
 function onPlate(t,o){
+  if(t.period)return realmContact(t,o);
   let x=abs(o.x-t.x),z=abs(o.z-t.z);
   if(wallTrap(t))return t.angle?z<.58&&x<pass:x<.58&&z<pass;
   if(t.kind==='thorns')return t.angle?z<.74&&x<1.68:x<.74&&z<1.68;
@@ -2460,7 +2633,7 @@ function onPlate(t,o){
   return x<.8&&z<.8
 }
 function trapVisible(t){
-  return revealed(t)&&(t.kind==='orrery'||spellTime('detectTraps')>0||!!t.inside||(t.playerTrigger||t.kind===theme.trap)&&t.elapsed<.9)
+  return revealed(t)&&(!!t.period||t.kind==='orrery'||spellTime('detectTraps')>0||!!t.inside||(t.playerTrigger||t.kind===theme.trap)&&t.elapsed<.9)
 }
 function avoidTrap(t){
   let h=hero,reason=spellTime('detectTraps')?'detected':h.roll?'roll':h.sidestep?'sidestep':'dexterity';
@@ -2475,7 +2648,7 @@ function avoidTrap(t){
 // Negative elapsed time is the warning; zero starts the trap's attack animation.
 const trapDelay=1,trapImpact=.26;
 const trapNames={spikes:'SPIKE TRAP',rocks:'ROCKFALL TRAP',spear:'SPEAR TRAP',fireball:'FIREBALL TRAP',
-  thorns:'THORN TRAP',cage:'CAGE TRAP',orrery:'ORRERY TRAP'};
+  thorns:'THORN TRAP',cage:'CAGE TRAP',orrery:'ORRERY TRAP',bell:'BELL WAVE',spores:'SPORE CLOUD',mirror:'MIRROR BEAM',tide:'TIDAL SURGE'};
 function clearedTrap(t){
   logEvent('HERO CLEARED '+trapNames[t.kind],inks.g);
   hitLabels.push({x:hero.x,z:hero.z,y:2.12,at:age,clear:true,trapKind:t.kind,side:0})
@@ -2499,9 +2672,74 @@ function tickDamage(o,kind){
   hurt(o,kind==='poison'&&rand()>=.5?2:1,0,0,kind,effect.trapKind);
   if(o===hero&&kind==='poison'&&effect===well.poison)well.change+=o.hp-before
 }
+function tideCrossing(t){
+  let b=t.barrier,high=t.elapsed>=1.3&&t.elapsed<5.8;
+  // Never close the ford under a swimmer. Both raised side bridges stay usable.
+  if(high&&b.off){
+    let swimming=o=>o.hp&&o.x>b.l-o.r&&o.x<b.r+o.r&&o.z>b.b-o.r&&o.z<b.t+o.r;
+    if(swimming(hero)||actors.some(swimming))return
+  }
+  if(high===t.high)return;
+  b.off=!high;t.high=high;
+  hero.way=null;
+  for(let o of actors)o.way=null
+}
+function sporeFire(t){
+  let close=o=>dist(t,o)<cloudRadius&&clear(t,o);
+  return lightName(hero)==='Torch'&&dist(t,hero)<1.92+hero.torch*.13&&clear(t,hero)||
+    bolts.some(p=>p.arrowSpell==='flameArrow'&&close(p))||
+    magic.some(m=>['fireball','fireSentinel','blast'].includes(m.kind)&&close(m))
+}
+function realmHazard(t,dt){
+  let before=t.elapsed;
+  t.elapsed+=dt;
+  let f=t.elapsed;
+  if(f>=t.period-1.4){
+    t.elapsed-=t.period;t.struck=new Set();t.side=-t.side;t.blastAt=null;
+    if(t.kind==='mirror')t.beam=mirrorBeam(t);
+    return
+  }
+  if(t.kind==='tide')tideCrossing(t);
+  if(t.kind==='mirror'&&f<theme.active)t.beam=mirrorBeam(t);
+  if(f<0)return;
+  if(before<0&&dist(hero,t)<10)fx(t.kind);
+  if(t.kind==='spores'){
+    if(t.blastAt==null&&f<theme.active&&sporeFire(t)){
+      t.blastAt=f+.58;t.struck=new Set();fx('fireball')
+    }
+    if(t.blastAt!=null&&before<t.blastAt&&f>=t.blastAt){
+      ring(t,cloudRadius,0xffaf51,.45,.24);burst(t.x,.73,t.z,32,0xff832c,1.62);fx('blast')
+    }
+  }
+  if(f>=theme.active&&t.blastAt==null)return;
+  for(let o of [hero,...actors]){
+    if(!o.hp||t.struck.has(o.id)||!realmContact(t,o))continue;
+    t.struck.add(o.id);
+    if(o===hero){
+      avoidTrap(t);
+      if(t.avoided||o.ifr){clearedTrap(t);continue}
+    }
+    if(t.kind==='tide'){
+      o.kz=17;o.kx*=.3;o.way=null;
+      burst(o.x,.32,o.z,9,0x92dfe8,.6);
+      if(o===hero)logEvent('SWEPT DOWNSTREAM','#8fdbf3')
+    }else if(t.kind==='spores'&&t.blastAt==null){
+      if(!o.poison)applyPoison(o,t.kind)
+    }else{
+      if(t.kind==='spores'&&o.kind==='hound'){immuneLabel(o);continue}
+      if(hurt(o,2,toward(t,o),t.kind==='bell'?6:2.6,'trap',t.kind)&&t.kind==='spores')afflict(o,'burn',2,t.kind)
+    }
+    if(!hero.hp)break
+  }
+}
 function hazards(dt){
   for(let t of traps){
     if(!revealed(t))continue;
+    if(t.period){
+      if(dist(t,hero)<14)realmHazard(t,dt);
+      if(!hero.hp)return;
+      continue
+    }
     let inside=onPlate(t,hero),near=dist(t,hero)<13;
     let occupied=near&&actors.some(o=>o.hp>0&&onPlate(t,o));
     // Re-entry still checks evasion, but never postpones an armed trap.
@@ -3156,6 +3394,14 @@ function explore(here){
 function pilot(){
   const b=brain,h=hero,here=areaAt(h.x,h.z)?.id??0;
   if(h.sip)return {};
+  if(theme.period&&!h.rollCd&&!h.stun&&!spellTime('detectTraps')&&(!h.swing||h.swing<h.duration*.5)){
+    let danger=traps.find(t=>t.period&&t.area===here&&!t.struck.has(h.id)&&realmContact(t,h,t.elapsed+.18));
+    if(danger){
+      let a=danger.kind==='tide'?PI:danger.kind==='spores'?toward(danger,h):toward(h,danger);
+      if(danger.kind==='mirror')a=abs(h.z-danger.z)<.6?0:PI/2;
+      goal='Dodge '+trapNames[danger.kind];return {move:a,dodge:true}
+    }
+  }
   if(!wantsPotion())b.retreat=null;
   if(dist(h,b.anchor)>2.45)progress();
   if(clock-b.tick>6){
@@ -3487,7 +3733,9 @@ function state(){
       raised:!!o.raised,revivalsPending:o.graves?.length,enraged:!!o.enraged,chilled:o.chill>0,slowed:o.slow>0||o.chill>0,burnTicks:o.burn?.ticks??0,poisonTicks:o.poison?.ticks??0,elite:!!o.elite})),
     arrows:bolts.filter(p=>p.arrow).map(p=>({x:p.x,z:p.z,angle:p.a,friendly:!!p.friendly,avoided:!!p.avoided,spell:p.arrowSpell})),
     missiles:bolts.filter(p=>p.friendly&&!p.arrow).map(p=>({...pt(p.x,p.z),kind:p.holy?'holyBolt':'magicMissile'})),
-    traps:traps.map(t=>({kind:t.kind,x:t.x,z:t.z,visible:trapVisible(t),arming:t.elapsed<0,active:t.elapsed>=0&&t.elapsed<.9})),
+    traps:traps.map(t=>({kind:t.kind,x:t.x,z:t.z,visible:!!trapVisible(t),arming:t.elapsed<0,
+      active:t.elapsed>=0&&t.elapsed<(t.blastAt!=null?t.blastAt+.12:t.period?theme.active:.9),
+      highTide:t.high,igniting:t.blastAt!=null&&t.elapsed<t.blastAt,beam:t.beam?.map(p=>({...p}))})),
     barrels:props('barrel'),crates:props('crate'),
     hits:hitLabels.map(({damage,crit,backstab,player,immune,rot,dodge,clear,trapKind})=>({damage,crit,backstab,player,immune,rot,dodge,clear,trapKind})),
     chests:chests.map(c=>c.open),chestResults:chests.map(c=>c.result),chestScrolls:chests.map(c=>c.scroll?.scroll??null),
@@ -3628,7 +3876,9 @@ function update(dt){
   }
   updateSpells(dt);updateBolts(dt);
   for(let o of actors)if(o.hp>0&&hero.hp>0)enemy(o,dt);
-  if(hero.hp>0)hazards(dt);actors=actors.filter(o=>o.hp>0);
+  if(hero.hp>0)hazards(dt);
+  // A Flame Arrow can ignite spores at its point of impact.
+  bolts=bolts.filter(p=>p.life>0);actors=actors.filter(o=>o.hp>0);
   separate([hero,...actors.filter(o=>dist(o,hero)<16)]);
   if(phase==='play'){finishSip(dt);loot(dt)}
 }
@@ -3730,6 +3980,12 @@ function ambience(){
 function fx(name){
   if(!audio)return;
   switch(name){
+    case 'bell':
+      for(let k of [1,2.01,2.68,4.13,5.43])tone(133*k,131*k,2.7/k**.45,.15/k**.6,'sine');
+      noise(830,220,.23,.12);break;
+    case 'spores':noise(270,1750,1.04,.109);break;
+    case 'mirror':tone(437,1748,.53,.063);tone(876,1752,.97,.042,'sine',.13);break;
+    case 'tide':noise(136,1220,1.42,.24);noise(1660,177,1.26,.18,1.16);break;
     case 'crit':noise(4270,170,.245,.21);tone(207,47,.285,.17,'triangle');tone(1180,890,.31,.058);break;
     case 'break':noise(1450,160,.255,.39);tone(196,56,.21,.16,'triangle');break;
     case 'mana':tone(664,1194,.27,.089);tone(1120,1760,.245,.066,'sine',.088);break;
@@ -5052,7 +5308,127 @@ function drawOrrery(f,color,rise){
     oval(r*sin(a),.418,r*cos(a),.071,.073,.071,color,4,6)
   }
 }
+function drawBell(t){
+  let a=areas[t.area],f=t.elapsed,swing=.55*sin(f*4.3)*(f<0?ease((f+1.4)/1.1):Math.exp(-f*.85));
+  B.pose(t.x,0,t.z,yaw);
+  let p=(d,angle=swing)=>[d*sin(angle),4.62-d*cos(angle),0];
+  box(0,4.62,0,1.89,.16,.22,wood,1);
+  for(let s of [-1,1])rod([s*.82,4.62,0],[s*1.16,5.64,0],.044,iron,2,5);
+  rod(p(0),p(.72),.085,iron,2,7);
+  for(let [top,bottom,r,R,c] of [[.59,.77,.19,.36,brass],[.77,1.34,.36,.48,0x966334],
+    [1.34,1.63,.48,.66,0xb17437],[1.63,1.73,.69,.7,brass],[1.73,1.77,.58,.58,0x392523]]){
+    rod(p(top),p(bottom),r,c,2,12,R)
+  }
+  let tongue=p(2.08,swing-.16*cos(f*4.3)*Math.exp(-abs(f)*.64));
+  rod(p(1.47),tongue,.052,iron,2,6);oval(...tongue,.136,.172,.136,brass,2,7);
+  B.pose(t.x,0,t.z);
+  if(f<0){
+    arc(0,.088,0,clock,.91,.065,TAU,0xffb951,.21);
+    arc(0,.093,0,0,.16+.7*ease(1+f/1.4),.048,TAU,0xffdf92);return
+  }
+  if(f>=theme.active)return;
+  let r=.08+f*bellSpeed,n=Math.ceil(36+r*9);
+  for(let i=0;i<n;i++){
+    let a1=i*TAU/n,a2=(i+1)*TAU/n,x=r*sin(a1),z=r*cos(a1);
+    if(abs(t.x+x-a.x)>a.w||abs(t.z+z-a.z)>a.d)continue;
+    let point=(angle,offset,y)=>[sin(angle)*(r+offset),y,cos(angle)*(r+offset)];
+    quad(point(a1,0,.1),point(a2,0,.1),point(a2,-.12,.16),point(a1,-.12,.16),0xffdc87,4);
+    if(i%3)quad(point(a1,-.28,.08),point(a2,-.28,.08),point(a2,-.34,.08),point(a1,-.34,.08),0xce7239,4);
+    if(i%4===0)spot(t.x+x,.15,t.z+z,.34,.24,0xffb85a,.55)
+  }
+}
+function drawGarden(t){
+  let f=t.elapsed,lit=t.blastAt!=null,heat=lit?f-t.blastAt:-1;
+  B.pose(t.x,0,t.z);
+  mushroom(0,0,.96+.12*sin(5*clock),.56,lit?0xae5828:0x668743);
+  for(let i=0;i<4;i++)mushroom(.53*sin(i*1.57),.48*cos(i*1.57),.41,.205,0xa86445);
+  if(f<0){arc(0,.082,0,clock,cloudRadius*ease(1+f/1.5),.036,TAU,0xb4c961,.48);return}
+  if(lit?heat>.54:f>=theme.active)return;
+  let k=lit?1-clamp(heat/.54):clamp((theme.active-f)*2),r=cloudRadius*ease(f/.55);
+  let c=lit?0xff7b34:0x9ad83d;
+  arc(0,.081,0,clock,r,.042*k,TAU,c,.32);
+  for(let j=0;j<56;j++){
+    let a=j*2.4+age*.46,d=r*Math.sqrt((j+.5)/56),u=(age*.51+j*.372)%1;
+    let x=t.x+d*sin(a),z=t.z+d*cos(a),y=.12+u*(lit?1.33:.86);
+    if(j%3===0)spot(x,y,z,.94,.61,c,.32*k);
+    spot(x,y,z,.055,.083,lit?0xffdb72:0xdeff86,k*sin(u*PI))
+  }
+  if(lit)for(let j=0;j<8;j++){
+    let a=j*PI/4,d=heat<0?.63:1.88*ease(heat/.36);
+    flame(t.x+d*sin(a),.34,t.z+d*cos(a),Math.max(.01,k*(heat<0?.58:1.41)),j*19)
+  }
+}
+function archiveMirror(p,angle,lit){
+  B.pose(p.x,0,p.z,angle);
+  cyl(0,.126,0,.381,.23,iron,2,8,.29);
+  cyl(0,.417,0,.075,.51,brass,2);
+  let edge=a=>[.43*cos(a),1.08+.61*sin(a),0];
+  for(let i=0;i<12;i++){
+    let p=edge(i*PI/6),q=edge((i+1)*PI/6);
+    rod(p,q,.049,brass,2,5);
+    quad(p,q,[0,1.08,.046],null,i<5?0xa0b1d7:0x536887,6);
+    quad(p,q,[0,1.08,-.046],null,i<5?0x8fa8cf:0x534877,6)
+  }
+  oval(0,1.765,0,.075,.127,.075,lit?0xf0c5ff:brass,lit?4:2,5)
+}
+function drawArchive(t){
+  let f=t.elapsed,on=f>=0&&f<theme.active,lit=f<theme.active;
+  let [source,first,second,end]=t.beam,turn=t.side>0?0:PI;
+  let idle=lit?0:PI*ease((f-theme.active)/(t.period-theme.active-1.4));
+  B.pose(source.x,0,source.z);
+  cyl(0,.47,0,.24,.91,brass,2,6,.135);
+  oval(0,1.08,0,.23,.37,.23,lit?0xb277eb:0x544160,lit?4:2,6);
+  // Mirror faces bisect the reversed incident ray and the outgoing ray.
+  archiveMirror(first,(PI/2+turn+PI)/2+idle*1.5,lit);
+  archiveMirror(second,(turn+toward(second,end)+PI)/2+idle,lit);
+  archiveMirror(pt(t.x,2*t.z-second.z),clock*.53,false);
+  if(!lit)return;
+  B.pose();
+  for(let i=1;i<t.beam.length;i++){
+    let a=t.beam[i-1],b=t.beam[i],c=on?0xffcdff:0x937bbb;
+    rod([a.x,1.08,a.z],[b.x,1.08,b.z],on?.046:.014,c,4,6);
+    rod([a.x,.072,a.z],[b.x,.072,b.z],on?.031:.013,0xb47bef,4,4);
+    let n=Math.ceil(dist(a,b)*2.5);
+    for(let j=1;j<=n;j++)spot(mix(a.x,b.x,j/n),1.08,mix(a.z,b.z,j/n),.37,.29,0xba6eff,on?.61:.21);
+    spot(b.x,1.08,b.z,.56,.56,0xffcafa,on?.84:.41)
+  }
+}
+function drawTide(t){
+  let a=areas[t.area],f=t.elapsed,crest=waveZ(t,f);
+  B.pose(t.x,0,t.z);
+  let water=.061+(t.high?.25*ease((f-1.3)/.28)*ease((5.8-f)/.86):0);
+  box(0,water-.047,0,3.18,.084,1.69,0x267782,5);
+  for(let i=0;i<40;i++){
+    let x=i<14?1.36*sin(i*7.8):(i%2?1:-1)*mix(3.54,a.w-.17,(i*.383)%1);
+    let z=((i*.114+age*.356)%1-.5)*1.48;
+    arc(x,i<14?water+.01:.065,z,0,.172,.021,1.8,0x93d7d3)
+  }
+  if(f<0){
+    for(let i=-2;i<=2;i++)for(let s of [-1,1]){
+      let z=-a.d+.71+(clock%1);
+      rod([i*1.32,.126,z],[i*1.32+s*.29,.126,z-.36],.038,0x98e6ef,4,4)
+    }
+    return
+  }
+  if(f>=theme.active)return;
+  let point=(i,k)=>{
+    let x=a.w*(i/18-1),wave=sin(3.2*x+age*8);
+    return [x,[.07,.49+wave*.091,.12][k],crest+.12*wave+[-.93,-.12,.28][k]]
+  };
+  for(let i=0;i<36;i++){
+    let p=point(i,1),q=point(i+1,1);
+    quad(point(i,0),point(i+1,0),q,p,0x318094,5);
+    quad(p,q,point(i+1,2),point(i,2),i%3?0x408997:0x4799a4,6);
+    rod(p,q,.054,0xc3e4da,4,4);
+    arc(p[0],.138,p[2]-.64,0,.27,.029,1.76,0x8ec9bc);
+    spot(t.x+p[0],p[1]+.19*(.5+.5*sin(i+age*12)),t.z+p[2],.081,.126,0xdefffa,.88)
+  }
+}
 function drawTrap(t){
+  if(t.kind==='bell')return drawBell(t);
+  if(t.kind==='spores')return drawGarden(t);
+  if(t.kind==='mirror')return drawArchive(t);
+  if(t.kind==='tide')return drawTide(t);
   B.pose(t.x,0,t.z,t.angle);
   let f=t.elapsed,wall=wallTrap(t),w=wall?.58:.8,d=wall?pass:.8;
   let color=f<0?tint(0xffac35,.82+.18*cos(TAU*3*f/trapDelay)):f<.49?0xff773d:spellTime('detectTraps')?0x70d6bc:brass;
@@ -5670,6 +6046,20 @@ function lightScene(){
     u.lights.value[slot].set(t.x+(t.angle?z:0),.8,t.z+(t.angle?0:z),3.2);
     u.colors.value[slot--].set(1.4,.45,.08)
   }
+  for(let t of traps)if(t.period&&!duel&&revealed(t)&&slot>=0&&dist(t,h)<10){
+    let f=t.elapsed;
+    if(t.kind==='mirror'&&f<theme.active){
+      let p=t.beam.at(-1);
+      u.lights.value[slot].set(p.x,1.14,p.z,3.42);
+      u.colors.value[slot--].set(.61,.22,.95).multiplyScalar(f<0?.41:1.2)
+    }else if(t.kind==='spores'&&t.blastAt!=null&&f<t.blastAt+.52){
+      u.lights.value[slot].set(t.x,1.13,t.z,4.7);
+      u.colors.value[slot--].set(1,.38,.07).multiplyScalar(2.2*clamp(1-abs(f-t.blastAt)*1.7))
+    }else if(t.kind==='tide'&&f>=0&&f<theme.active){
+      u.lights.value[slot].set(clamp(h.x,t.x-5,t.x+5),.98,t.z+waveZ(t,f),4.7);
+      u.colors.value[slot--].set(.08,.48,.66)
+    }
+  }
   let shieldLight=h.job.blockRecovery&&(!tombstone||phaseTime<=fallTime||h.ferry==='ready'&&phaseTime>=reformAt);
   let pulse=shieldLight?.035*sin(age*2.3)+.28*shieldRaise(h):sin(age*13)*.066+cos(age*22)*.047;
   light.intensity=(tombstone?.92:(shieldLight?1.18:1.74)+Math.min(.57,h.torch*.117))+pulse;
@@ -5783,8 +6173,9 @@ function renderScene(dt){
   }
   for(let c of chests)if(c.result!=='mimic')submit(items,c,1,1.91,drawChest);
   for(let g of gates)submit(items,g,2.32,2.3,drawGate);
-  for(let t of traps)if(trapVisible(t)&&!tombstone){
-    submit(items,t,wallTrap(t)?2.22:t.kind===theme.trap?1.84:1,t.kind==='cage'?6.4:t.kind==='rocks'?4.65:t.kind==='orrery'?2.21:1.6,drawTrap)
+  for(let t of traps)if(trapVisible(t)&&!tombstone&&!(duel&&t.period)){
+    if(t.period)submit(items,t,t.kind==='spores'?3:11,t.kind==='bell'?5.8:2,drawTrap);
+    else submit(items,t,wallTrap(t)?2.22:t.kind===theme.trap?1.84:1,t.kind==='cage'?6.4:t.kind==='rocks'?4.65:t.kind==='orrery'?2.21:1.6,drawTrap)
   }
   people.finish(true);items.finish(true);
   silhouette.visible=phase==='play';
@@ -6112,6 +6503,7 @@ function logInk(color){
 function drawLog(x,y,title,hunted){
   let portrait=W<700&&H>W,slots=portrait?14:H<640?16:18,rows=slots-5;
   y+=(portrait?hunted?49:36:24)*px;
+  if(portrait&&theme.period)y+=11*px;
   let open=logOpen??!mobileLayout.matches;
   if(!open){
     let size=clamp(18*px,44,54),unit=Math.floor(size/16);
@@ -6497,6 +6889,18 @@ function drawIntro(){
   if(chooser)rect(0,H-3,W*clamp((chooser.until-age)/8),3,ochre);
   ctx.restore()
 }
+function realmHint(){
+  if(phase==='entry')return theme.hint;
+  let here=areaAt(hero.x,hero.z)?.id,t=traps.find(t=>t.period&&t.area===here);
+  if(!t)return;
+  let f=t.elapsed;
+  if(t.kind==='tide'){
+    if(f> -1.4&&f<theme.active)return 'SURGE! ROLL INTO THE WAVE';
+    return t.high?'HIGH TIDE - USE SIDE BRIDGES':'LOW TIDE - SHORTCUT OPEN'
+  }
+  if(t.kind==='spores'&&t.blastAt!=null)return f<t.blastAt?'CLOUD IGNITING!':null;
+  if(f>=-1.4&&f<theme.active)return theme.hint
+}
 function drawHud(){
   let s=px,small=Math.max(1,s-1),m=Math.round(clamp(W*.023,14,42)),y=Math.round(clamp(H*.036,13,44)),mid=W/2;
   ctx.clearRect(0,0,W,H);
@@ -6578,12 +6982,22 @@ function drawHud(){
     rect(mid-w/2,Y,w,4*s,'#372024');rect(mid-w/2,Y,w*champion.hp/champion.max,4*s,'#bd3426');
     rect(mid-w/2,Y,w*champion.hp/champion.max,s,'#e65835');ornament(mid,Y+2*s,w/2+5*s,small)
   }
-  if(hunted&&age-champion.arrived<2.1){
+  let crying=hunted&&age-champion.arrived<2.1;
+  if(crying){
     ctx.globalAlpha=clamp((2.1-age+champion.arrived)*4);
     text(huntCry,mid,y+34*s,s+1,'#ff835c',true,2);ctx.globalAlpha=1
   }else if(noticeTime>0){
     ctx.globalAlpha=clamp(noticeTime*3.8);
     text(notice,mid,y+(hunted?35:26)*s,s,noticeColor,true,2);ctx.globalAlpha=1
+  }
+  if(theme.period){
+    let hint=realmHint(),top=y+((hunted?35:26)+(crying||noticeTime>0?11:0))*s;
+    if(hint){
+      let width=W*.85;
+      if(logBounds&&top+8*s>logBounds.y&&top<logBounds.y+logBounds.h)
+        width=Math.min(width,W-2*(logBounds.x+logBounds.w+6));
+      fitLine(hint,mid,top,s,width,ochre)
+    }
   }
   if(phase==='stairs'||phase==='entry'&&phaseTime<.36){
     ctx.globalAlpha=clamp(phase==='stairs'?(phaseTime-1.14)*2.1:1-phaseTime/.36);rect(0,0,W,H,'#08070b');ctx.globalAlpha=1
