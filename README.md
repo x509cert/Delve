@@ -14,7 +14,7 @@ The hero explores rooms, fights monsters, and searches chests for the key to the
 - Near the stairs, the hero may buy an upgrade or save gold. Shop prices, including weapon imbues, rise by **4% of the starting price per depth**, rounded to the nearest gold. A 25-gold potion costs 29 gold at depth 5. Each purchase also grants a shrine bonus: a stronger weapon, a brighter light source, or more maximum health. Upgrades last for the run.
 - Necromancers raise fallen skeletons as unarmed skeletons at half health. They now revive them **25% faster**: about 1.18 seconds to cast and 1.24 seconds to recover. Kill the Necromancer to stop the revivals.
 - The parchment shows recent combat and loot. Click or tap it to hide it. Use the small scroll button on the left to reopen it. On mobile, the log starts hidden.
-- The bottom strip lists purchases, thief rewards, and active scrolls. If it fills up, it cycles through the items.
+- The bottom strip lists purchases, thief rewards, active scrolls, and curses. If it fills up, it cycles through the items.
 - On death, the camera zooms in and replays the last two seconds at quarter speed. The Ferryman then revives you if available. Otherwise the game shows the depth reached and monsters slain, then starts a fresh run. Press a key or gamepad button, or tap the tombstone, to return to hero selection sooner.
 
 ## Four floors with timed hazards
@@ -75,7 +75,7 @@ All heroes can dodge and chain three melee strikes. The third strike hits harder
 
 Fights with a sword and uses defensive magic. **Only the Rogue can detect traps.** The Rogue can imbue the sword with poison, cold, or fire.
 
-**Backstab** is automatic when attacking an unaware monster within dash range. The Rogue gets one hidden d20 roll per monster. On a roll at or below DEX (70% at the start), the Rogue darts behind the target if the path is clear and deals **double sword damage**. Backstab does not stack with a critical hit.
+**Backstab** is automatic when attacking an unaware monster within dash range. The Rogue gets one hidden d20 roll per monster. On a roll at or below DEX (70% at the start), the Rogue darts behind the target if the path is clear and deals **double sword damage**. Backstab does not stack with a critical hit. Each dash starts a **10-second cooldown**, shown on the Backstab card beside the skills. The parchment records every backstab, including any that miss.
 
 | Key | Skill | MP | Effect |
 | --- | --- | ---: | --- |
@@ -139,5 +139,15 @@ Ordinary chests have a **10% chance** to grant a scroll. Scrolls activate automa
 | Healing | Restores all health once when you reach 1 HP, even if the hit would have killed you. |
 | Resilience | Reduces incoming damage by 1 for the rest of the run. |
 | Bulwark | Surrounds you with a circle that pushes nearby enemies away for 20 seconds. |
+
+Ordinary chests also have a **6% chance** to hold a curse. Key chests and vault chests are never cursed. A purple aura surrounds a cursed hero, and the bottom strip shows each curse. Taking the stairs or buying anything from a shop lifts all curses.
+
+| Curse | Effect |
+| --- | --- |
+| Frailty | Hits deal 1 more damage for the rest of the floor. Damage over time is unaffected. |
+| Beckoning | Unlocked doors burst open and monsters across the floor hunt you for 20 seconds. The Warden, vault guards, and monsters behind locked doors do not answer. It cancels Invisibility, and finding Invisibility ends it. |
+| Leaden Feet | Move 25% slower, and dodges take twice as long to recharge, for 30 seconds. |
+| Greed | Each hit for the rest of the floor spills 10% of your gold, rounded up. You have 6 seconds to pick it up. |
+| Doppelganger | A shadow of your hero attacks with your class's weapon and half your maximum HP. Defeat it for a scroll. |
 
 The **Ferryman** revives you once at half health. A **Treasure Vault** pass opens a guarded room on the current floor. Defeat its guardian and open the chest for a **Sunblade** (+2 melee and bow damage) or **Ruby Charm** (+4 maximum HP and 4 HP restored immediately).
