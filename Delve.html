@@ -337,8 +337,16 @@ function rod(a,b,r,c,m=1,n=5,r2=r){
   ringFaces(lo,hi,c,m);cap(hi,c,m);cap(lo,c,m,true)
 }
 const iron=0x454049,brass=0xc38a42,wood=0x86502d,ivory=0xdfd0ac;
+// Each unit cell lists every solid that a body of up to solidReach could touch from inside it.
+const solidGrid=new Map(),solidReach=1.2;
+function solidCell(x,z){return Math.floor(x)*4096+Math.floor(z)}
 function obstacle(x,z,w,d){
-  let b={x,z,l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2};solids.push(b);return b
+  let b={x,z,l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2};solids.push(b);
+  for(let i=Math.floor(b.l-solidReach);i<=b.r+solidReach;i++)for(let j=Math.floor(b.b-solidReach);j<=b.t+solidReach;j++){
+    let cell=solidCell(i,j);
+    if(solidGrid.has(cell))solidGrid.get(cell).push(b);else solidGrid.set(cell,[b])
+  }
+  return b
 }
 function lamp(x,y,z,size=1,cold=false,reach=6.6){
   lamps.push({x,y,z,size,cold,reach,seed:art()*34,col:rgb(cold?theme.cold:theme.fire)})
@@ -1335,16 +1343,22 @@ function propApproach(b){
     if(clear(room,p,.41)||clear(pt(room.x,p.z),p,.41)||clear(pt(p.x,room.z),p,.41))return p
   }
 }
+function removeProp(b){
+  b.barrier.off=true;
+  scene.remove(b.mesh);floorMeshes.splice(floorMeshes.indexOf(b.mesh),1);b.mesh.geometry.dispose();b.mesh=null
+}
 function connected(){
   // Prove a continuous, hero-width route through the aisles with the doors lifted.
   for(let g of gates)g.barrier.off=true;
+  // Drop a prop the hero cannot reach. Rebuilding the whole floor for it is far slower.
+  breakables=breakables.filter(b=>propApproach(b)||removeProp(b));
   let r=hero.r+.05,exit=areas.find(a=>a.exit),mouth=pt(stairs.x,exit.z),turn=pt(areas[well.area].x,well.z);
   let valid=areas.every(a=>a.links.every(id=>clear(a,areas[id],r)))&&
     clear(areas[well.area],turn,r)&&clear(turn,well.approach,r)&&
     chests.every(c=>{
       let a=areas[c.area],turn=pt(c.x,a.z);
       return clear(a,turn,r)&&clear(turn,c.approach,r)
-    })&&breakables.every(propApproach)&&
+    })&&
     clear(exit,mouth,r)&&clear(mouth,stairs,r)&&clear(exit,pt(shrine.x,shrine.z+1.23),r);
   for(let g of gates)g.barrier.off=false;
   return valid
@@ -1375,7 +1389,7 @@ function makeLevel(){
   do{
     for(let m of floorMeshes){scene.remove(m);m.geometry.dispose()}
     floorMeshes=[];traps=[];breakables=[];chests=[];lamps=[];statues=[];
-    do{areas=[];solids=[];gates=[]}while(!layout());
+    do{areas=[];solids=[];gates=[];solidGrid.clear()}while(!layout());
     for(let a of areas){
       a.revealed=false;
       let meshes=floorMeshes.length,lights=lamps.length,blocks=solids.length,plates=traps.length;
@@ -1403,7 +1417,8 @@ function areaAt(x,z){
 }
 function blocked(x,z,r,ignore){
   if(!areaAt(x,z))return true;
-  for(let b of solids){
+  let near=solidGrid.get(solidCell(x,z));
+  if(near)for(let b of near){
     if(x<=b.l-r||x>=b.r+r||z<=b.b-r||z>=b.t+r||b.off||b===ignore||b.water&&r<.25)continue;
     if((x-clamp(x,b.l,b.r))**2+(z-clamp(z,b.b,b.t))**2<r*r)return true
   }
@@ -1439,12 +1454,14 @@ function separate(all){
 // A* on a half-stone grid with continuous clearance checks and line-of-sight string pulling.
 function path(from,to,r){
   let start={x:from.x,z:from.z,g:0,f:0},best=start,bestD=dist(from,to),open=[start],seen=new Map();
+  // A wide body may not fit where the target stands. Settle for striking distance, or the search floods the floor.
+  let tight=blocked(to.x,to.z,r);
   for(let loop=0;open.length&&loop<2600;loop++){
     let index=0;for(let j=1;j<open.length;j++)if(open[j].f<open[index].f)index=j;
     let v=open[index];open[index]=open[open.length-1];open.pop();
     if(v.closed)continue;v.closed=true;
     let d=dist(v,to);if(d<bestD){bestD=d;best=v}
-    if(d<.41||d<2.2&&clear(v,to,r)){best=v;break}
+    if(d<.41||(tight?d<1.1&&clear(v,to):d<2.2&&clear(v,to,r))){best=v;break}
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
       let x=Math.round(2*v.x)*.5+i*.5,z=Math.round(2*v.z)*.5+j*.5,k=x*2048+z,p=seen.get(k);
       if(p?.closed||p===false||(!i&&!j&&v!==start))continue;
@@ -1814,8 +1831,7 @@ function propInReach(from,b,r){
 }
 function breakProp(b){
   if(b.broken)return;
-  b.broken=b.barrier.off=true;
-  scene.remove(b.mesh);floorMeshes.splice(floorMeshes.indexOf(b.mesh),1);b.mesh.geometry.dispose();b.mesh=null;
+  b.broken=true;removeProp(b);
   shake=Math.max(shake,.065);pause=Math.max(pause,.048);fx('break');progress();
   burst(b.x,.62,b.z,11,wood,.84,true);
   let roll=rand();
@@ -6137,6 +6153,14 @@ function render(dt){
   try{useFightView(replayView());renderScene(dt)}
   finally{useFightView(live)}
 }
+function warmShaders(){
+  // Compile in the background during the intro. Each program depends on its render target and visible lights.
+  let caster=new T.Mesh(new T.BufferGeometry(),depthMat);
+  for(let [output,objects,view] of [[target,scene,camera],[shadow,caster,shadowCam.children[0]],[null,screen,ortho]]){
+    renderer.setRenderTarget(output);renderer.compileAsync(objects,view)
+  }
+  renderer.setRenderTarget(null)
+}
 function renderScene(dt){
   if(closeResolution!==(phase==='shop'||phase==='duel'||!!replay))sizeWorld();
   if(phase==='intro'){drawIntro();return}
@@ -7031,7 +7055,7 @@ function frame(now){
   }else if(!logButton.hidden)logButton.hidden=true;
   requestAnimationFrame(frame)
 }
-restart();window.__game={state,act};requestAnimationFrame(frame);
+restart();warmShaders();window.__game={state,act};requestAnimationFrame(frame);
 
 /* Edited CC0 recordings from OpenGameArt, mono MP3:
    Independent.nu (via qubodup) - https://opengameart.org/content/dripping-water-loop
